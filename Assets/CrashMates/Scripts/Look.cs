@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace CrashMates
+{
+    /// <summary>Colours and materials. Everything is built from the render pipeline's default
+    /// material so it works in any pipeline without guessing shader names.</summary>
+    public static class Look
+    {
+        public static readonly Color PlayerOne = new Color(1.00f, 0.55f, 0.12f);   // orange
+        public static readonly Color PlayerTwo = new Color(0.12f, 0.78f, 1.00f);   // cyan
+        public static readonly Color DummyBody = new Color(0.96f, 0.84f, 0.25f);   // crash-test yellow
+        public static readonly Color DummyDark = new Color(0.10f, 0.10f, 0.12f);
+        public static readonly Color Ground = new Color(0.55f, 0.60f, 0.66f);
+        public static readonly Color GroundAlt = new Color(0.47f, 0.52f, 0.58f);
+        public static readonly Color Hazard = new Color(0.95f, 0.30f, 0.25f);
+        public static readonly Color Metal = new Color(0.78f, 0.80f, 0.84f);
+        public static readonly Color Wood = new Color(0.72f, 0.50f, 0.30f);
+        public static readonly Color Go = new Color(0.30f, 0.85f, 0.40f);
+        public static readonly Color Sky = new Color(0.55f, 0.75f, 0.95f);
+        public static readonly Color White = new Color(0.95f, 0.95f, 0.95f);
+
+        static Material baseMaterial;
+        static readonly Dictionary<Color, Material> cache = new Dictionary<Color, Material>();
+
+        public static Material Mat(Color c)
+        {
+            if (cache.TryGetValue(c, out var m) && m != null) return m;
+            if (baseMaterial == null)
+            {
+                var rp = GraphicsSettings.currentRenderPipeline;
+                if (rp != null && rp.defaultMaterial != null) baseMaterial = rp.defaultMaterial;
+                else
+                {
+                    // Fallback: borrow the material a primitive is created with.
+                    var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
+                    Object.DestroyImmediate(probe);
+                }
+            }
+            m = new Material(baseMaterial);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.3f);
+            cache[c] = m;
+            return m;
+        }
+
+        public static void Paint(GameObject go, Color c)
+        {
+            var r = go.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = Mat(c);
+        }
+
+        /// <summary>A static, coloured box used for course pieces.</summary>
+        public static GameObject Box(Transform parent, string name, Vector3 center, Vector3 size, Color c)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+            go.transform.localScale = size;
+            Paint(go, c);
+            return go;
+        }
+
+        /// <summary>A purely visual shape (no collider).</summary>
+        public static GameObject Prop(Transform parent, PrimitiveType type, Vector3 pos, Vector3 scale, Color c, Quaternion? rot = null)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = rot ?? Quaternion.identity;
+            go.transform.localScale = scale;
+            Paint(go, c);
+            return go;
+        }
+    }
+}

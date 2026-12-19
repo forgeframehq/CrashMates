@@ -1,0 +1,503 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrashMates
+{
+    /// <summary>
+    /// The floppy crash-test dummy: an active ragdoll made of primitive bodies joined by
+    /// ConfigurableJoints. Each side (one arm + one leg) is driven by its own SideInput, so
+    /// two people share one body.
+    ///
+    /// Movement model (kept deliberately simple so it is readable and tunable):
+    ///  - The torso is held roughly upright by a balance torque, and the pelvis is held at
+    ///    standing height by a support force while a foot is on the ground.
+    ///  - A STEP happens when a side swings its leg (stick out) and then plants it (lets go)
+    ///    and that foot touches ground. Each step pushes the body the way the leg swung.
+    ///    Alternating sides gives full steps; the same side twice is a weak shuffle.
+    ///  - Lifting BOTH legs at once removes the support, so the dummy falls over.
+    ///  - Hands grab with a FixedJoint to whatever they touch; pulling the arm down while
+    ///    holding on climbs (an assist force lifts the chest toward the hand).
+    /// </summary>
+    public class Dummy : MonoBehaviour
+    {
+        public class Side
+        {
+            public string name;
+            public float sign;                   // -1 left, +1 right
+            public Rigidbody upperArm, foreArm, thigh, shin, foot;
+            public ConfigurableJoint shoulder, elbow, hip, knee, ankle;
+            public SideInput input;
+
+            public FixedJoint grab;
+            public Rigidbody grabbedBody;
+            public bool lifted;
+            public float liftedAt;
+            public Vector3 swingDir = Vector3.forward;
+            public float swingMag, swingPeak;
+            public bool pending;
+            public float releasedAt;
+            public Vector3 pendingDir;
+            public float pendingMag;
+            public bool footDown;
+            public float jumpAt = -10f;
+        }
+
+        // ---- tuning ----
+        public float standHeight = 0.97f;       // pelvis centre above ground when standing
+        public float stepSpeed = 1.7f;          // m/s added by a good step
+        public float shuffleFactor = 0.45f;     // same leg twice
+        public float groundDrag = 2.6f;         // horizontal slow-down while standing
+        public float bigJump = 5.6f, smallHop = 2.6f;
+        public float climbStrength = 15f;
+
+        public Side left, right;
+        public Rigidbody pelvis, chest, head;
+        public readonly List<Rigidbody> parts = new List<Rigidbody>();
+        public bool controlsEnabled;
+        public Vector3 facing = Vector3.forward;
+        public Vector3 inputForward = Vector3.forward, inputRight = Vector3.right;
+        public System.Action<Vector3> OnStep;
+        public System.Action OnJump;
+
+        readonly HashSet<Collider> own = new HashSet<Collider>();
+        readonly Dictionary<Rigidbody, Vector3> spawnOffset = new Dictionary<Rigidbody, Vector3>();
+        readonly RaycastHit[] hits = new RaycastHit[16];
+        readonly Collider[] overlaps = new Collider[16];
+        float totalMass;
+        float lastStepSide;
+        float lastStepAt = -10f;
+        float lastJumpAt = -10f;
+        float lyingTime, getUpUntil;
+        bool supported;
+        public bool Supported => supported;
+        public bool Hanging => (left.grab != null) || (right.grab != null);
+        public Vector3 Center => pelvis != null ? pelvis.position : transform.position;
+
+        // ---------------------------------------------------------------- build
+
+        public static Dummy Create(Vector3 feetPos, Color leftColor, Color rightColor)
+        {
+            var root = new GameObject("Dummy");
+            var d = root.AddComponent<Dummy>();
+            d.Build(feetPos, leftColor, rightColor);
+            return d;
+        }
+
+        void Build(Vector3 feet, Color leftColor, Color rightColor)
+        {
+            Vector3 p = feet + Vector3.up * 0.02f;
+            pelvis = Part("Pelvis", PrimitiveType.Cube, p + new Vector3(0, 0.97f, 0), new Vector3(0.36f, 0.22f, 0.24f), 10f, Look.DummyBody);
+            chest = Part("Chest", PrimitiveType.Cube, p + new Vector3(0, 1.30f, 0), new Vector3(0.44f, 0.42f, 0.26f), 12f, Look.DummyBody);
+            head = Part("Head", PrimitiveType.Sphere, p + new Vector3(0, 1.68f, 0), Vector3.one * 0.28f, 3f, Look.DummyBody);
+
+            Joint(chest, pelvis, p + new Vector3(0, 1.09f, 0), 2200f, 90f, 30f, 25f, 20f);
+            Joint(head, chest, p + new Vector3(0, 1.53f, 0), 350f, 18f, 40f, 40f, 30f);
+
+            left = BuildSide("Left", -1f, p, leftColor);
+            right = BuildSide("Right", 1f, p, rightColor);
+
+            // Crash-test-dummy details: target stickers and eyes (visual only).
+            Sticker(chest.transform, new Vector3(0f, 0.1f, 0.51f), 0.16f);
+            Sticker(head.transform, new Vector3(0.17f, 0.1f, 0.47f), 0.05f);
+            Sticker(head.transform, new Vector3(-0.17f, 0.1f, 0.47f), 0.05f);
+
+            foreach (var rb in parts)
+            {
+                totalMass += rb.mass;
+                spawnOffset[rb] = rb.position - feet;
+                foreach (var c in rb.GetComponents<Collider>()) own.Add(c);
+            }
+            // The body never collides with itself (joints keep it together).
+            var list = new List<Collider>(own);
+            for (int i = 0; i < list.Count; i++)
+                for (int j = i + 1; j < list.Count; j++)
+                    Physics.IgnoreCollision(list[i], list[j], true);
+        }
+
+        Side BuildSide(string name, float s, Vector3 p, Color color)
+        {
+            var side = new Side { name = name, sign = s };
+            float sx = 0.29f * s;
+            side.upperArm = Part(name + "UpperArm", PrimitiveType.Capsule, p + new Vector3(sx, 1.33f, 0), new Vector3(0.12f, 0.17f, 0.12f), 2f, color);
+            side.foreArm = Part(name + "ForeArm", PrimitiveType.Capsule, p + new Vector3(sx, 0.99f, 0), new Vector3(0.11f, 0.18f, 0.11f), 1.6f, color);
+            float hx = 0.11f * s;
+            side.thigh = Part(name + "Thigh", PrimitiveType.Capsule, p + new Vector3(hx, 0.65f, 0), new Vector3(0.16f, 0.22f, 0.16f), 5f, color);
+            side.shin = Part(name + "Shin", PrimitiveType.Capsule, p + new Vector3(hx, 0.27f, 0), new Vector3(0.13f, 0.18f, 0.13f), 3f, color);
+            side.foot = Part(name + "Foot", PrimitiveType.Cube, p + new Vector3(hx, 0.04f, 0.05f), new Vector3(0.12f, 0.07f, 0.26f), 1.2f, Look.DummyDark);
+
+            side.shoulder = Joint(side.upperArm, chest, p + new Vector3(sx, 1.49f, 0), 320f, 22f, 177f, 80f, 120f);
+            side.elbow = Joint(side.foreArm, side.upperArm, p + new Vector3(sx, 1.16f, 0), 160f, 12f, 150f, 20f, 20f);
+            side.hip = Joint(side.thigh, pelvis, p + new Vector3(hx, 0.87f, 0), 1000f, 45f, 120f, 35f, 50f);
+            side.knee = Joint(side.shin, side.thigh, p + new Vector3(hx, 0.45f, 0), 650f, 32f, 150f, 8f, 8f);
+            side.ankle = Joint(side.foot, side.shin, p + new Vector3(hx, 0.08f, 0), 220f, 12f, 45f, 15f, 15f);
+
+            var footCol = side.foot.GetComponent<Collider>();
+            footCol.sharedMaterial = new PhysicsMaterial("Sole") { dynamicFriction = 1.1f, staticFriction = 1.3f, frictionCombine = PhysicsMaterialCombine.Maximum };
+            return side;
+        }
+
+        Rigidbody Part(string name, PrimitiveType type, Vector3 pos, Vector3 scale, float mass, Color c)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(transform, true);
+            go.transform.position = pos;
+            go.transform.localScale = scale;
+            Look.Paint(go, c);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            rb.linearDamping = 0.05f;
+            rb.angularDamping = 0.6f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb.solverIterations = 14;
+            rb.solverVelocityIterations = 4;
+            rb.maxAngularVelocity = 30f;
+            parts.Add(rb);
+            return rb;
+        }
+
+        /// <summary>Joint at a world point. All parts start unrotated, so the joint frame equals the
+        /// part's local frame and targets are plain local rotations (see SetTarget).</summary>
+        ConfigurableJoint Joint(Rigidbody child, Rigidbody parent, Vector3 worldAnchor, float spring, float damper,
+                                float swingX, float limitY, float limitZ)
+        {
+            var j = child.gameObject.AddComponent<ConfigurableJoint>();
+            j.connectedBody = parent;
+            j.anchor = child.transform.InverseTransformPoint(worldAnchor);
+            j.autoConfigureConnectedAnchor = true;
+            j.axis = Vector3.right;
+            j.secondaryAxis = Vector3.up;
+            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
+            j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Limited;
+            j.lowAngularXLimit = new SoftJointLimit { limit = -swingX };
+            j.highAngularXLimit = new SoftJointLimit { limit = swingX };
+            j.angularYLimit = new SoftJointLimit { limit = limitY };
+            j.angularZLimit = new SoftJointLimit { limit = limitZ };
+            j.rotationDriveMode = RotationDriveMode.Slerp;
+            j.slerpDrive = new JointDrive { positionSpring = spring, positionDamper = damper, maximumForce = float.MaxValue };
+            j.enableCollision = false;
+            j.enablePreprocessing = false;
+            return j;
+        }
+
+        static void SetTarget(ConfigurableJoint j, Quaternion localTarget)
+        {
+            // Joint frame == local frame and the start rotation is identity.
+            j.targetRotation = Quaternion.Inverse(localTarget);
+        }
+
+        /// <summary>Flat black disc on a part's surface (visual only). Only used where the surface
+        /// normal is the part's local +Z (chest front) or on the uniformly scaled head.</summary>
+        void Sticker(Transform on, Vector3 localPos, float size)
+        {
+            var disc = Look.Prop(on, PrimitiveType.Cylinder, on.position, Vector3.one, Look.DummyDark);
+            disc.name = "Sticker";
+            disc.transform.SetParent(on, false);
+            disc.transform.localPosition = localPos;
+            Vector3 normal = new Vector3(localPos.x, 0f, localPos.z).normalized;
+            disc.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal);
+            Vector3 ls = on.lossyScale;
+            // Cylinder's Y (thickness) points along the parent's Z; its Z points along the parent's -Y.
+            disc.transform.localScale = new Vector3(size / ls.x, 0.02f / ls.z, size / ls.y);
+        }
+
+        // ---------------------------------------------------------------- control
+
+        public void SetInput(SideInput l, SideInput r)
+        {
+            if (!controlsEnabled) { l = default; r = default; }
+            if (l.jump) left.jumpAt = Time.time;
+            if (r.jump) right.jumpAt = Time.time;
+            left.input = l;
+            right.input = r;
+        }
+
+        void FixedUpdate()
+        {
+            if (pelvis == null) return;
+            float now = Time.time;
+
+            bool hipHit = RayDown(pelvis.position, 1.6f, out float groundDist);
+            left.footDown = FootDown(left);
+            right.footDown = FootDown(right);
+            bool anyFoot = left.footDown || right.footDown;
+
+            float tilt = Vector3.Angle(chest.transform.up, Vector3.up);
+            bool bothLifted = left.lifted && right.lifted;
+            supported = hipHit && groundDist < standHeight + 0.25f && (anyFoot || groundDist < standHeight + 0.05f)
+                        && !bothLifted && tilt < 55f;
+
+            Leg(left, now);
+            Leg(right, now);
+            Arm(left);
+            Arm(right);
+
+            // --- support: hold the pelvis at standing height
+            if (supported)
+            {
+                float err = standHeight - groundDist;
+                float vy = pelvis.linearVelocity.y;
+                float acc = Mathf.Clamp(9.81f + err * 70f - vy * 10f, 0f, 9.81f * 2.4f);
+                pelvis.AddForce(Vector3.up * acc * totalMass * 0.6f, ForceMode.Force);
+                chest.AddForce(Vector3.up * acc * totalMass * 0.4f, ForceMode.Force);
+                foreach (var rb in parts)
+                {
+                    var v = rb.linearVelocity; v.y = 0f;
+                    rb.AddForce(-v * groundDrag, ForceMode.Acceleration);
+                }
+            }
+
+            // --- leaning on a held leg: a gentle drift, enough to topple if you hold it too long
+            foreach (var s in Sides())
+                if (s.lifted && controlsEnabled)
+                    chest.AddForce(s.swingDir * s.swingMag * 2.2f, ForceMode.Acceleration);
+
+            // --- swinging while hanging (monkey bars)
+            if (Hanging && !supported)
+                foreach (var s in Sides())
+                    if (s.input.leg.sqrMagnitude > 0.04f)
+                        pelvis.AddForce(StickToWorld(s.input.leg) * 7f * totalMass * 0.5f, ForceMode.Force);
+
+            // --- balance
+            float bal = supported ? 1f : (Hanging ? 0.2f : 0.5f);
+            Upright(chest, 75f, 13f, bal);
+            Upright(pelvis, 55f, 10f, bal);
+
+            // --- get back up after lying on the floor for a moment
+            if (tilt > 60f && hipHit && groundDist < 0.7f && pelvis.linearVelocity.magnitude < 1.5f) lyingTime += Time.fixedDeltaTime;
+            else lyingTime = 0f;
+            if (lyingTime > 1.1f) { getUpUntil = now + 0.7f; lyingTime = 0f; }
+            if (now < getUpUntil && tilt > 25f)
+            {
+                chest.AddForce(Vector3.up * 16f, ForceMode.Acceleration);
+                head.AddForce(Vector3.up * 10f, ForceMode.Acceleration);
+            }
+
+            Jump(now);
+        }
+
+        IEnumerable<Side> Sides() { yield return left; yield return right; }
+
+        Vector3 StickToWorld(Vector2 st)
+        {
+            var v = inputForward * st.y + inputRight * st.x;
+            v.y = 0f;
+            return v;
+        }
+
+        void Leg(Side s, float now)
+        {
+            Vector2 st = s.input.leg;
+            float mag = Mathf.Min(1f, st.magnitude);
+            if (mag > 0.35f)
+            {
+                if (!s.lifted) { s.lifted = true; s.liftedAt = now; s.swingPeak = 0f; }
+                s.swingDir = StickToWorld(st).normalized;
+                s.swingMag = mag;
+                s.swingPeak = Mathf.Max(s.swingPeak, mag);
+            }
+            else if (mag < 0.2f && s.lifted)
+            {
+                s.lifted = false;
+                s.swingMag = 0f;
+                if (now - s.liftedAt > 0.06f)
+                {
+                    s.pending = true;
+                    s.releasedAt = now;
+                    s.pendingDir = s.swingDir;
+                    s.pendingMag = s.swingPeak;
+                }
+            }
+
+            if (s.pending)
+            {
+                if (s.footDown && now - s.releasedAt > 0.04f) { Step(s, now); s.pending = false; }
+                else if (now - s.releasedAt > 0.7f) s.pending = false;
+            }
+
+            // Pose the leg.
+            Vector3 local = Quaternion.Inverse(pelvis.rotation) * (s.lifted ? s.swingDir : facing);
+            local.y = 0f;
+            if (local.sqrMagnitude < 1e-4f) local = Vector3.forward;
+            local.Normalize();
+            float swing = s.lifted ? Mathf.Lerp(30f, 72f, s.swingMag) : (s.pending ? 12f : 0f);
+            float knee = s.lifted ? Mathf.Lerp(35f, 75f, s.swingMag) : 4f;
+            float rad = swing * Mathf.Deg2Rad;
+            Vector3 aim = Vector3.down * Mathf.Cos(rad) + local * Mathf.Sin(rad);
+            SetTarget(s.hip, Quaternion.FromToRotation(Vector3.down, aim));
+            SetTarget(s.knee, Quaternion.AngleAxis(knee, Vector3.right));
+            SetTarget(s.ankle, Quaternion.AngleAxis(Mathf.Clamp(swing * local.z - knee, -45f, 45f), Vector3.right));
+        }
+
+        void Step(Side s, float now)
+        {
+            bool alternate = lastStepSide != s.sign || now - lastStepAt > 1.2f;
+            float speed = stepSpeed * Mathf.Lerp(0.55f, 1f, s.pendingMag) * (alternate ? 1f : shuffleFactor);
+            Vector3 push = s.pendingDir * speed + Vector3.up * 0.5f;
+            foreach (var rb in parts) rb.AddForce(push, ForceMode.VelocityChange);
+            facing = Vector3.Slerp(facing, s.pendingDir, 0.5f);
+            facing.y = 0f;
+            facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward;
+            lastStepSide = s.sign;
+            lastStepAt = now;
+            OnStep?.Invoke(s.foot.position);
+        }
+
+        void Arm(Side s)
+        {
+            Vector2 a = s.input.arm;
+            float m = Mathf.Min(1f, a.magnitude);
+            bool pulling = s.grab != null && a.y < -0.3f;
+
+            Vector3 reach = new Vector3(a.x, a.y * 1.4f, 0.75f).normalized;
+            Vector3 dir = pulling ? Vector3.down : Vector3.Slerp(Vector3.down, reach, Mathf.Clamp01(m * 1.4f));
+            SetTarget(s.shoulder, Quaternion.FromToRotation(Vector3.down, dir));
+            float bend = pulling ? 30f : Mathf.Lerp(55f, 4f, m);
+            SetTarget(s.elbow, Quaternion.AngleAxis(-bend, Vector3.right));
+
+            // Grab / release.
+            if (s.grab == null && s.grabbedBody != null) s.grabbedBody = null; // joint broke
+            if (s.input.grab)
+            {
+                if (s.grab == null) TryGrab(s);
+            }
+            else if (s.grab != null) Release(s);
+
+            // Climb / pull.
+            if (pulling)
+            {
+                float pull = Mathf.Clamp01((-a.y - 0.3f) / 0.7f);
+                Vector3 hand = HandPos(s);
+                Vector3 target = hand + Vector3.up * 0.35f + facing * 0.3f;
+                Vector3 to = target - chest.position;
+                Vector3 accel = to.normalized * Mathf.Min(1f, to.magnitude * 2f) * climbStrength + Vector3.up * 9.81f * 0.55f;
+                chest.AddForce(accel * pull * totalMass * 0.5f, ForceMode.Force);
+                if (chest.position.y > hand.y + 0.15f)
+                    chest.AddForce(facing * 9f * totalMass * 0.5f, ForceMode.Force); // mantle over the edge
+                if (s.grabbedBody != null && !s.grabbedBody.isKinematic)
+                    s.grabbedBody.AddForce((chest.position - hand).normalized * 260f * pull, ForceMode.Force);
+            }
+        }
+
+        public Vector3 HandPos(Side s) => s.foreArm.transform.TransformPoint(new Vector3(0f, -1.0f, 0f));
+
+        void TryGrab(Side s)
+        {
+            Vector3 hp = HandPos(s);
+            int n = Physics.OverlapSphereNonAlloc(hp, 0.14f, overlaps, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = overlaps[i];
+                if (c == null || own.Contains(c)) continue;
+                var body = c.attachedRigidbody;
+                if (body != null && body.GetComponentInParent<Dummy>() == this) continue;
+                var j = s.foreArm.gameObject.AddComponent<FixedJoint>();
+                j.anchor = new Vector3(0f, -1.0f, 0f);
+                j.autoConfigureConnectedAnchor = true;
+                j.connectedBody = body;      // null = hold on to the world
+                j.breakForce = 9000f;
+                j.breakTorque = 9000f;
+                j.enableCollision = false;
+                s.grab = j;
+                s.grabbedBody = body;
+                return;
+            }
+        }
+
+        void Release(Side s)
+        {
+            if (s.grab != null) Destroy(s.grab);
+            s.grab = null;
+            s.grabbedBody = null;
+        }
+
+        void Jump(float now)
+        {
+            float a = left.jumpAt, b = right.jumpAt;
+            bool both = a > 0f && b > 0f && Mathf.Abs(a - b) < 0.3f;
+            if (both)
+            {
+                if (supported && now - lastJumpAt > 0.5f) DoJump(bigJump, 1.4f, now);
+                left.jumpAt = right.jumpAt = -10f;
+                return;
+            }
+            foreach (var s in Sides())
+            {
+                if (s.jumpAt > 0f && now - s.jumpAt > 0.3f)
+                {
+                    if (supported && now - lastJumpAt > 0.5f) DoJump(smallHop, 0.4f, now);
+                    s.jumpAt = -10f;
+                }
+            }
+        }
+
+        void DoJump(float up, float forward, float now)
+        {
+            Vector3 v = Vector3.up * up + facing * forward;
+            foreach (var rb in parts) rb.AddForce(v, ForceMode.VelocityChange);
+            lastJumpAt = now;
+            OnJump?.Invoke();
+        }
+
+        void Upright(Rigidbody rb, float k, float d, float strength)
+        {
+            Quaternion target = Quaternion.LookRotation(facing, Vector3.up);
+            Quaternion delta = target * Quaternion.Inverse(rb.rotation);
+            delta.ToAngleAxis(out float angle, out Vector3 axis);
+            if (float.IsNaN(axis.x) || axis.sqrMagnitude < 1e-6f) return;
+            if (angle > 180f) angle -= 360f;
+            Vector3 torque = axis.normalized * (angle * Mathf.Deg2Rad * k) - rb.angularVelocity * d;
+            rb.AddTorque(torque * strength, ForceMode.Acceleration);
+        }
+
+        bool RayDown(Vector3 from, float dist, out float hitDist)
+        {
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, hits, dist, ~0, QueryTriggerInteraction.Ignore);
+            hitDist = float.MaxValue;
+            for (int i = 0; i < n; i++)
+                if (!own.Contains(hits[i].collider) && hits[i].distance < hitDist) hitDist = hits[i].distance;
+            return hitDist < float.MaxValue;
+        }
+
+        bool FootDown(Side s)
+        {
+            Vector3 from = s.foot.position + Vector3.up * 0.03f;
+            return RayDown(from, 0.13f, out _);
+        }
+
+        // ---------------------------------------------------------------- respawn
+
+        public void Respawn(Vector3 feet, Vector3 forward)
+        {
+            Release(left);
+            Release(right);
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
+            facing = forward.normalized;
+            Quaternion rot = Quaternion.LookRotation(facing, Vector3.up);
+            foreach (var rb in parts)
+            {
+                Vector3 pos = feet + rot * spawnOffset[rb];
+                rb.position = pos;
+                rb.rotation = rot;
+                rb.transform.SetPositionAndRotation(pos, rot);
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+            foreach (var s in Sides())
+            {
+                s.lifted = s.pending = false;
+                s.jumpAt = -10f;
+            }
+            lyingTime = 0f;
+            getUpUntil = 0f;
+        }
+
+        public void SetColors(Color leftColor, Color rightColor)
+        {
+            foreach (var rb in new[] { left.upperArm, left.foreArm, left.thigh, left.shin }) Look.Paint(rb.gameObject, leftColor);
+            foreach (var rb in new[] { right.upperArm, right.foreArm, right.thigh, right.shin }) Look.Paint(rb.gameObject, rightColor);
+        }
+    }
+}

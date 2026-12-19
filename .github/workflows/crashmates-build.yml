@@ -1,0 +1,135 @@
+name: crashmates-build
+
+# Builds Crash Mates for Windows and the browser with GameCI, then:
+#  - attaches CrashMates-Windows.zip and CrashMates-Web.zip to the "crashmates-latest" release
+#  - publishes the browser build to GitHub Pages (https://forgeframehq.github.io/CrashMates/)
+#
+# Secrets: UNITY_EMAIL + UNITY_PASSWORD of a Unity account with a free Personal licence and
+# no two-factor sign-in (GameCI activates it on the runner and returns the seat afterwards).
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'tools/**']
+  workflow_dispatch:
+
+concurrency:
+  group: crashmates-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.targetPlatform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # One at a time: a free Personal licence has very few seats.
+      max-parallel: 1
+      matrix:
+        targetPlatform: [StandaloneWindows64, WebGL]
+    steps:
+      - name: Check the Unity secrets are set
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Add the UNITY_EMAIL and UNITY_PASSWORD repository secrets (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Free disk space for the Unity image
+        uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Cache the Unity Library folder
+        uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-${{ matrix.targetPlatform }}-
+
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ matrix.targetPlatform }}
+          buildName: CrashMates
+          buildMethod: CrashMates.EditorTools.BuildScript.Build
+          manualExit: true
+          versioning: None
+
+      - name: Zip the build
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" build
+          cd build/${{ matrix.targetPlatform }}
+          ls -la
+          if [ "${{ matrix.targetPlatform }}" = "WebGL" ]; then
+            cd CrashMates && zip -qr ../../../CrashMates-Web.zip . && cd ..
+          else
+            # Leave out the debug-symbols folder players don't need.
+            zip -qr ../../CrashMates-Windows.zip . -x 'CrashMates_BurstDebugInformation_DoNotShip/*' -x '*_BackUpThisFolder_ButDontShipItWithYourGame/*'
+          fi
+          ls -la ../../*.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.targetPlatform }}
+          path: CrashMates-*.zip
+          retention-days: 7
+
+      - name: Keep the web build for Pages
+        if: matrix.targetPlatform == 'WebGL'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/WebGL/CrashMates
+
+  release:
+    name: Publish downloads
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Replace the crashmates-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist
+          gh release delete crashmates-latest --yes --cleanup-tag || true
+          gh release create crashmates-latest dist/*.zip \
+            --target "${{ github.sha }}" \
+            --title "Crash Mates (latest test build)" \
+            --notes "Built from ${{ github.sha }} on ${{ github.ref_name }}. Windows: unzip and run CrashMates.exe. Browser: https://forgeframehq.github.io/CrashMates/" \
+            --prerelease
+
+  pages:
+    name: Publish the browser build
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
