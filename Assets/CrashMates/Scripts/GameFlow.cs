@@ -33,6 +33,13 @@ namespace CrashMates
         string flash; float flashUntil;
         float best;
 
+        // Read by the test bot.
+        public string StateName => state.ToString();
+        public float StateTime => stateTime;
+        public float RaceTime => raceTime;
+        public bool LeftSeatIsFirst => seats.Count == 0 || leftSeat == seats[0];
+        public string CheckpointName => course.checkpoints[checkpointIndex].name;
+
         void Awake()
         {
             Application.targetFrameRate = 120;
@@ -55,6 +62,8 @@ namespace CrashMates
 
             best = PlayerPrefs.GetFloat("best", 0f);
             EnterJoin();
+
+            if (Bot.Wanted()) gameObject.AddComponent<Bot>().Init(this, dummy, course);
         }
 
         // ---------------------------------------------------------------- states

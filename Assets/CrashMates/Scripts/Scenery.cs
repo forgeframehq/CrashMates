@@ -9,7 +9,7 @@ namespace CrashMates
     {
         public static void Setup()
         {
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in Object.FindObjectsByType<Light>())
                 Object.Destroy(l.gameObject);
 
             var sun = new GameObject("Sun").AddComponent<Light>();

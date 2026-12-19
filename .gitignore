@@ -32,3 +32,4 @@ sysinfo.txt
 *.ulf
 *.alf
 .env
+/bot.on

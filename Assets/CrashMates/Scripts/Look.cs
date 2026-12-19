@@ -24,6 +24,14 @@ namespace CrashMates
         static Material baseMaterial;
         static readonly Dictionary<Color, Material> cache = new Dictionary<Color, Material>();
 
+        // Play mode may start without a domain reload, so clear the cache explicitly.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            baseMaterial = null;
+            cache.Clear();
+        }
+
         public static Material Mat(Color c)
         {
             if (cache.TryGetValue(c, out var m) && m != null) return m;

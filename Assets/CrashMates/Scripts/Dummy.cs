@@ -206,6 +206,7 @@ namespace CrashMates
 
         public void SetInput(SideInput l, SideInput r)
         {
+            if (left == null || right == null) return;   // lost to a script reload during Play
             if (!controlsEnabled) { l = default; r = default; }
             if (l.jump) left.jumpAt = Time.time;
             if (r.jump) right.jumpAt = Time.time;
@@ -215,7 +216,7 @@ namespace CrashMates
 
         void FixedUpdate()
         {
-            if (pelvis == null) return;
+            if (pelvis == null || left == null || right == null) return;
             float now = Time.time;
 
             bool hipHit = RayDown(pelvis.position, 1.6f, out float groundDist);
