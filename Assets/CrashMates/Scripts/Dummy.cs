@@ -50,7 +50,7 @@ namespace CrashMates
         public float bigJump = 5.6f, smallHop = 2.6f;
         public float climbStrength = 15f;
 
-        public Side left, right;
+        [System.NonSerialized] public Side left, right;
         public Rigidbody pelvis, chest, head;
         public readonly List<Rigidbody> parts = new List<Rigidbody>();
         public bool controlsEnabled;
