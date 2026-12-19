@@ -26,6 +26,6 @@ A ForgeFrame party game: floppy crash-test dummies race an obstacle course, and 
 See the comment at the top of `Assets/CrashMates/Scripts/Dummy.cs`: balance torque keeps the torso up, a support force holds the pelvis at standing height while a foot is down, a step happens when a leg swings out and is planted, alternating legs walk properly, lifting both legs drops you.
 
 ## Building
-Every push to `main` or `claude/**` runs `.github/workflows/crashmates-build.yml` (GameCI, about 20-30 minutes) and replaces the `crashmates-latest` release. It needs two repository secrets, `UNITY_EMAIL` and `UNITY_PASSWORD`, for a Unity account with a free Personal licence and no two-factor sign-in (use a separate build-only account).
+The manual workflow `.github/workflows/crashmates-build.yml` (GameCI, about 20-30 minutes) and replaces the `crashmates-latest` release. It needs two repository secrets, `UNITY_EMAIL` and `UNITY_PASSWORD`, for a Unity account with a free Personal licence and no two-factor sign-in (use a separate build-only account).
 
 The game builds itself in code at runtime (`GameFlow.cs` boots in any scene), so there are no scene or prefab files to merge.

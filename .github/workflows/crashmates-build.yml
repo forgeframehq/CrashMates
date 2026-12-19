@@ -7,10 +7,9 @@ name: crashmates-build
 # Secrets: UNITY_EMAIL + UNITY_PASSWORD of a Unity account with a free Personal licence and
 # no two-factor sign-in (GameCI activates it on the runner and returns the seat afterwards).
 
+# Manual for now: Sudhi builds and plays in the Unity Editor on his laptop. To turn automatic
+# cloud builds on, add the two secrets and put back:  push: { branches: [main, 'claude/**'] }
 on:
-  push:
-    branches: [main, 'claude/**']
-    paths-ignore: ['**/*.md', 'docs/**', 'tools/**']
   workflow_dispatch:
 
 concurrency:
