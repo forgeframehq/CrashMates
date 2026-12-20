@@ -100,6 +100,10 @@ namespace CrashMates
             var go = new GameObject("Course");
             var c = go.AddComponent<Course>();
             c.Make(layout);
+            // Pieces are scaled after their colliders are added; without a sync, collider.bounds still
+            // reports the old 1 m cube until the next physics step, so anything that reads bounds right
+            // after building (Dress: chevrons, stripes, skirts, piers) skips every deck.
+            Physics.SyncTransforms();
             return c;
         }
 
