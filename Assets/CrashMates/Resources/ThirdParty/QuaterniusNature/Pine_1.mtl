@@ -1,0 +1,8 @@
+newmtl Bark_NormalTree
+Kd 1.000 1.000 1.000
+map_Kd Bark_NormalTree.png
+
+newmtl Leaves_Pine
+Kd 1.000 1.000 1.000
+map_Kd Leaf_Pine_C.png
+

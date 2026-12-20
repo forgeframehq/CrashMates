@@ -33,3 +33,12 @@ sysinfo.txt
 *.alf
 .env
 /bot.on
+
+# Unity Asset Store packs: EULA forbids redistributing source and this repo is public, so they stay on the build machine only
+/Assets/ThirdParty/
+/Assets/ThirdParty.meta
+/Assets/CrashMates/Resources/ThirdParty/AssetStore/
+/Assets/CrashMates/Resources/ThirdParty/AssetStore.meta
+/thirdparty.report
+/bot.off
+/bot.solo
