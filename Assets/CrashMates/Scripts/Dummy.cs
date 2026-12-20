@@ -15,7 +15,7 @@ namespace CrashMates
     ///    and that foot touches ground. Each step pushes the body the way the leg swung.
     ///    Alternating sides gives full steps; the same side twice is a weak shuffle.
     ///  - Lifting BOTH legs at once removes the support, so the dummy falls over.
-    ///  - Hands grab with a FixedJoint to whatever they touch; pulling the arm down while
+    ///  - Hands grab with a ball joint to whatever they touch; pulling the arm down while
     ///    holding on climbs (an assist force lifts the chest toward the hand).
     /// </summary>
     public class Dummy : MonoBehaviour
@@ -28,7 +28,7 @@ namespace CrashMates
             public ConfigurableJoint shoulder, elbow, hip, knee, ankle;
             public SideInput input;
 
-            public FixedJoint grab;
+            public Joint grab;                    // ball joint at the hand: holds position, wrist turns freely
             public Rigidbody grabbedBody;
             public bool lifted;
             public float liftedAt;
@@ -48,7 +48,7 @@ namespace CrashMates
         public float shuffleFactor = 0.45f;     // same leg twice
         public float groundDrag = 2.6f;         // horizontal slow-down while standing
         public float bigJump = 5.6f, smallHop = 2.6f;
-        public float climbStrength = 15f;
+        public float climbStrength = 22f;       // one hand can just haul up; two hands climb fast
 
         [System.NonSerialized] public Side left, right;
         public Rigidbody pelvis, chest, head;
@@ -268,11 +268,12 @@ namespace CrashMates
             // --- get back up after lying on the floor for a moment
             if (tilt > 60f && hipHit && groundDist < 0.7f && pelvis.linearVelocity.magnitude < 1.5f) lyingTime += Time.fixedDeltaTime;
             else lyingTime = 0f;
-            if (lyingTime > 1.1f) { getUpUntil = now + 0.7f; lyingTime = 0f; }
+            if (lyingTime > 1.1f) { getUpUntil = now + 0.9f; lyingTime = 0f; }
             if (now < getUpUntil && tilt > 25f)
             {
-                chest.AddForce(Vector3.up * 16f, ForceMode.Acceleration);
-                head.AddForce(Vector3.up * 10f, ForceMode.Acceleration);
+                chest.AddForce(Vector3.up * 26f, ForceMode.Acceleration);
+                head.AddForce(Vector3.up * 14f, ForceMode.Acceleration);
+                pelvis.AddForce(Vector3.up * 8f, ForceMode.Acceleration);
             }
 
             Jump(now);
@@ -352,9 +353,9 @@ namespace CrashMates
             bool pulling = s.grab != null && a.y < -0.3f;
 
             Vector3 reach = new Vector3(a.x, a.y * 1.4f, 0.75f).normalized;
-            Vector3 dir = pulling ? Vector3.down : Vector3.Slerp(Vector3.down, reach, Mathf.Clamp01(m * 1.4f));
+            Vector3 dir = pulling ? new Vector3(0f, -0.35f, 1f).normalized : Vector3.Slerp(Vector3.down, reach, Mathf.Clamp01(m * 1.4f));
             SetTarget(s.shoulder, Quaternion.FromToRotation(Vector3.down, dir));
-            float bend = pulling ? 30f : Mathf.Lerp(55f, 4f, m);
+            float bend = pulling ? 110f : Mathf.Lerp(55f, 4f, m);
             SetTarget(s.elbow, Quaternion.AngleAxis(-bend, Vector3.right));
 
             // Grab / release.
@@ -370,12 +371,22 @@ namespace CrashMates
             {
                 float pull = Mathf.Clamp01((-a.y - 0.3f) / 0.7f);
                 Vector3 hand = HandPos(s);
-                Vector3 target = hand + Vector3.up * 0.35f + facing * 0.3f;
+                bool overEdge = chest.position.y > hand.y + 0.15f;
+                // Pull straight up while below the edge (pushing into the wall just pins you there), then over.
+                Vector3 target = hand + Vector3.up * 0.35f + (overEdge ? facing * 0.3f : Vector3.zero);
                 Vector3 to = target - chest.position;
                 Vector3 accel = to.normalized * Mathf.Min(1f, to.magnitude * 2f) * climbStrength + Vector3.up * 9.81f * 0.55f;
                 chest.AddForce(accel * pull * totalMass * 0.5f, ForceMode.Force);
-                if (chest.position.y > hand.y + 0.15f)
-                    chest.AddForce(facing * 9f * totalMass * 0.5f, ForceMode.Force); // mantle over the edge
+                if (overEdge)
+                    chest.AddForce(facing * 14f * totalMass * 0.5f, ForceMode.Force); // mantle over the edge
+                else if (chest.position.y < hand.y + 0.4f)
+                {
+                    // Heave: steer the whole body's climb speed (each pulling hand adds half), so a
+                    // ragdoll pinned against a wall by its own joints and friction still goes up.
+                    float want = 1.4f * pull;
+                    foreach (var rb in parts)
+                        rb.AddForce(Vector3.up * Mathf.Max(0f, want - rb.linearVelocity.y) * 6f, ForceMode.Acceleration);
+                }
                 if (s.grabbedBody != null && !s.grabbedBody.isKinematic)
                     s.grabbedBody.AddForce((chest.position - hand).normalized * 260f * pull, ForceMode.Force);
             }
@@ -386,14 +397,21 @@ namespace CrashMates
         void TryGrab(Side s)
         {
             Vector3 hp = HandPos(s);
-            int n = Physics.OverlapSphereNonAlloc(hp, 0.14f, overlaps, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapSphereNonAlloc(hp, 0.2f, overlaps, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var c = overlaps[i];
                 if (c == null || own.Contains(c)) continue;
                 var body = c.attachedRigidbody;
                 if (body != null && body.GetComponentInParent<Dummy>() == this) continue;
-                var j = s.foreArm.gameObject.AddComponent<FixedJoint>();
+                // Fixed scenery is held by its top edge only (wall tops, bars): a hand stuck to the
+                // middle of a wall face can't be climbed past, it just pins you there.
+                if (body == null && hp.y < c.bounds.max.y - 0.18f) continue;
+                // A ball joint, not a FixedJoint: a fixed grip also freezes the forearm's rotation, and with both
+                // hands locked like that the ragdoll can't move at all, so it could never climb.
+                var j = s.foreArm.gameObject.AddComponent<ConfigurableJoint>();
+                j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
+                j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Free;
                 j.anchor = new Vector3(0f, -1.0f, 0f);
                 j.autoConfigureConnectedAnchor = true;
                 j.connectedBody = body;      // null = hold on to the world

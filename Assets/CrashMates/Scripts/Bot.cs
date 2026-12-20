@@ -36,6 +36,7 @@ namespace CrashMates
         float lastProgressT;
         float lastZ;
         int hand;               // monkey bars: which hand reaches next
+        float oneHandT;         // wall: time spent hanging on one hand
 
         public void Init(GameFlow f, Dummy d, Course c)
         {
@@ -124,7 +125,7 @@ namespace CrashMates
             bool grabL = false, grabR = false, jump = false;
 
             bool atGap = p.z > 16.9f && p.z < 18.2f && p.y > 0.9f;
-            bool atWall = p.z > 24.6f && p.y < 2.6f;
+            bool atWall = p.z > 24.6f && p.z < 26.05f && p.y < 2.6f;   // past 26.05 we are on top
             bool atBars = p.z > 33.3f && p.z < 39.8f;
             bool atLever = p.z > 42.0f && p.z < 44.2f && !course.GateOpen;
 
@@ -136,10 +137,32 @@ namespace CrashMates
             }
             else if (atWall)
             {
-                armL = armR = new Vector2(0f, 1f);
-                grabL = grabR = true;
-                if (dummy.Hanging) { armL = armR = new Vector2(0f, -1f); legL = legR = new Vector2(0, 0.6f); }
-                else Walk(fwd, ref legL, ref legR);
+                // Like a person feeling for the edge: sweep the arm stick between half and full up
+                // while holding grab, so the hand passes the top edge of the wall.
+                // One hand on the edge isn't enough to lift the body: both players have to get a
+                // hand on, then pull together. A hand that's already holding waits (arm still up).
+                float sweep = 0.35f + 0.65f * Mathf.PingPong(t * 0.8f, 1f);
+                bool heldL = dummy.left.grab != null, heldR = dummy.right.grab != null;
+                bool upright = p.y > 1.2f;              // don't grab the floor while lying down
+                armL = heldL ? new Vector2(0f, 0.6f) : new Vector2(0f, sweep);
+                armR = heldR ? new Vector2(0f, 0.6f) : new Vector2(0f, Mathf.Repeat(sweep + 0.3f, 1f) * 0.65f + 0.35f);
+                grabL = upright || heldL;
+                grabR = upright || heldR;
+                if (p.z > 25.95f && dummy.chest.position.y > 2.5f && (heldL || heldR))
+                {
+                    // Chest is over the top: let go and scramble forward onto it.
+                    grabL = grabR = false;
+                    Walk(fwd, ref legL, ref legR);
+                }
+                else if (heldL && heldR)
+                {
+                    armL = armR = new Vector2(0f, -1f);
+                    legL = legR = new Vector2(0, 0.6f);
+                }
+                else if (!heldL && !heldR && p.z < 25.55f) Walk(fwd, ref legL, ref legR);
+                // Hanging on one hand for too long: let go and try again.
+                if (heldL != heldR) { oneHandT += Time.deltaTime; if (oneHandT > 4f) { grabL = grabR = false; oneHandT = 0f; } }
+                else oneHandT = 0f;
             }
             else if (atBars && !dummy.Supported)
             {
@@ -199,7 +222,7 @@ namespace CrashMates
             float tilt = Vector3.Angle(dummy.chest.transform.up, Vector3.up);
             float speed = (p.z - lastZ);
             lastZ = p.z;
-            Log($"z={p.z,6:F2} x={p.x,5:F2} y={p.y,5:F2} tilt={tilt,5:F1} dz/s={speed,5:F2} supported={dummy.Supported} hanging={dummy.Hanging} cp={flow.CheckpointName}");
+            Log($"z={p.z,6:F2} x={p.x,5:F2} y={p.y,5:F2} tilt={tilt,5:F1} dz/s={speed,5:F2} supported={dummy.Supported} hanging={dummy.Hanging} hold={(dummy.left.grab != null ? "L" : "-")}{(dummy.right.grab != null ? "R" : "-")} chestY={dummy.chest.position.y:F2} handLY={dummy.HandPos(dummy.left).y:F2} armIn={dummy.left.input.arm.y:F2},{dummy.right.input.arm.y:F2} grabIn={dummy.left.input.grab} cp={flow.CheckpointName}");
         }
     }
 }
