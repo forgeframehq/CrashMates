@@ -219,6 +219,7 @@ namespace CrashMates
         void EnterFinished()
         {
             Audio.Say("vo_finish");
+            Look.Fx("Confetti", dummy.Center + Vector3.up * 1.5f, 1.5f);
             state = State.Finished;
             stateTime = 0f;
             dummy.controlsEnabled = false;
@@ -427,6 +428,7 @@ namespace CrashMates
                     course.MarkReached(cp);
                     Flash(cp.name + "!");
                     Audio.Say("vo_checkpoint");
+                    Look.Fx("Hit", dummy.Center + Vector3.up);
                 }
             }
 
@@ -508,7 +510,11 @@ namespace CrashMates
         void RespawnAtCheckpoint()
         {
             var cp = course.checkpoints[checkpointIndex];
-            if (dummy.Center.y < course.killY + 1f) Audio.Play("sfx_splash");
+            if (dummy.Center.y < course.killY + 1f)
+            {
+                Audio.Play("sfx_splash");
+                Look.Fx("Splash", new Vector3(dummy.Center.x, -5f, dummy.Center.z), 2f);
+            }
             dummy.Respawn(cp.spawn, Vector3.forward);
             rig.Snap();
             Flash("Oops!");
@@ -550,6 +556,7 @@ namespace CrashMates
             {
                 case "PERFECT":
                     Flash("PERFECT JUMP!");
+                    Look.Fx("Stars", dummy.Center);
                     Audio.Say("vo_perfect");
                     foreach (var s in seats) s.Rumble(0.6f, 0.9f, 0.18f);
                     break;

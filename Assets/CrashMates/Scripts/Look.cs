@@ -152,5 +152,19 @@ namespace CrashMates
                 }
             }
         }
+
+        /// <summary>Asset Store extras live only on Sudhi's laptop (the repo is public, so they're
+        /// gitignored): Resources/ThirdParty/AssetStore/&lt;path&gt;. Null when absent: callers fall back.</summary>
+        public static T Store<T>(string path) where T : Object => Resources.Load<T>("ThirdParty/AssetStore/" + path);
+
+        /// <summary>One-shot effect (Cartoon FX prefab) at a point; nothing if the pack isn't there.</summary>
+        public static void Fx(string name, Vector3 pos, float scale = 1f)
+        {
+            var src = Store<GameObject>("FX/" + name);
+            if (src == null) return;
+            var go = Object.Instantiate(src, pos, Quaternion.identity);
+            go.transform.localScale *= scale;
+            Object.Destroy(go, 5f);
+        }
     }
 }

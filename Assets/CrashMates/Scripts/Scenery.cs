@@ -59,7 +59,10 @@ namespace CrashMates
             RenderSettings.fogColor = Look.Sky;
             RenderSettings.fogStartDistance = 160f;
             RenderSettings.fogEndDistance = 1400f;
-            SkyDome();
+            // Laptop builds: a hand-painted sunny skybox from the Asset Store replaces the dome.
+            var storeSky = Look.Store<Material>("Sky/SunnySky");
+            if (storeSky != null) { RenderSettings.skybox = sky = storeSky; dome = false; DynamicGI.UpdateEnvironment(); }
+            else SkyDome();
 
             var volumeGo = new GameObject("Post Processing");
             var volume = volumeGo.AddComponent<Volume>();
@@ -132,6 +135,9 @@ namespace CrashMates
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             data.antialiasingQuality = AntialiasingQuality.High;
             data.renderShadows = true;
+            // Stylized water shaders read the depth (shore foam) and opaque (refraction) textures.
+            data.requiresDepthTexture = true;
+            data.requiresColorTexture = true;
             if (sky != null && !dome) cam.clearFlags = CameraClearFlags.Skybox;
             else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Horizon; }
             cam.farClipPlane = Mathf.Max(cam.farClipPlane, 1600f);

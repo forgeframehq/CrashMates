@@ -40,7 +40,8 @@ namespace CrashMates
 
             // Sea: a near, glossy layer and a lighter far layer toward the horizon.
             var sea = Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.5f, 300f), new Vector3(1400f, 1f, 1200f), Sea);
-            sea.GetComponent<Renderer>().sharedMaterial = Textures.Sea(Sea, 40f);
+            var storeWater = Look.Store<Material>("Water/SeaWater");
+            sea.GetComponent<Renderer>().sharedMaterial = storeWater != null ? storeWater : Textures.Sea(Sea, 40f);
             sea.isStatic = false;   // its ripple map scrolls
             sea.AddComponent<SeaScroll>();
             sea.GetComponent<Renderer>().receiveShadows = true;
@@ -52,6 +53,30 @@ namespace CrashMates
             // Islands on the horizon, one with a rock arch.
             // The landmark: one big rocky island with an arch, near enough to read (the mockups).
             Island(root, new Vector3(-85f, seaY, 165f), 90f, 38f, true, R);
+            // Laptop builds: stylized rocks (Asset Store) scattered round the islands and the course.
+            if (Look.Store<GameObject>("Rocks/Rock01") != null)
+            {
+                var rocks = new GameObject("Rocks").transform;
+                Vector3[] spots = { new Vector3(-85f, seaY, 165f), new Vector3(140f, seaY, 260f), new Vector3(40f, seaY, 340f), new Vector3(-220f, seaY, 330f) };
+                for (int i = 0; i < 40; i++)
+                {
+                    var src = Look.Store<GameObject>("Rocks/Rock" + (1 + i % 10).ToString("00"));
+                    if (src == null) continue;
+                    Vector3 c = spots[i % spots.Length];
+                    float ang = R(0f, 360f) * Mathf.Deg2Rad, rad = R(30f, 55f) * (i % 4 == 0 ? 1.4f : 1f);
+                    var p = c + new Vector3(Mathf.Cos(ang) * rad, -0.5f, Mathf.Sin(ang) * rad * 0.6f);
+                    var go = Object.Instantiate(src, p, Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
+                    go.transform.localScale *= R(4f, 9f);
+                }
+                for (int i = 0; i < 12; i++)   // a few small rocks in the water near the course
+                {
+                    var src = Look.Store<GameObject>("Rocks/Rock" + (1 + i % 10).ToString("00"));
+                    if (src == null) continue;
+                    float sd = i % 2 == 0 ? -1f : 1f;
+                    var go = Object.Instantiate(src, new Vector3(sd * R(9f, 20f), seaY - 0.3f, R(0f, 100f)), Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
+                    go.transform.localScale *= R(1f, 2.2f);
+                }
+            }
             Island(root, new Vector3(140f, seaY, 260f), 45f, 18f, false, R);
             Island(root, new Vector3(40f, seaY, 340f), 30f, 12f, false, R);
             Island(root, new Vector3(-220f, seaY, 330f), 50f, 20f, false, R);
