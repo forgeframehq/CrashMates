@@ -35,6 +35,7 @@ namespace CrashMates
         Seat leftSeat, rightSeat;        // who drives which side this round (duo)
         float stateTime, raceTime;
         string helpText = "";
+        int lastCount = -1;
         int checkpointIndex;
         string flash; float flashUntil;
         float best;
@@ -57,7 +58,7 @@ namespace CrashMates
             Scenery.Setup();
             course = Course.Build();
             Dress.Course(course.transform);
-            course.OnGateOpened += () => Flash("Gate open!");
+            course.OnGateOpened += () => { Flash("Gate open!"); Audio.Say("vo_gate"); };
             rig = CameraRig.Create();
             rig.course = course;
             Scenery.SetupCamera(rig.Cam);
@@ -91,6 +92,7 @@ namespace CrashMates
         {
             state = State.Menu;
             stateTime = 0f;
+            Audio.Music("music_menu");
             seats.Clear();
             hud.ShowNone();
             rig.Override = null;
@@ -109,6 +111,7 @@ namespace CrashMates
 
         void EnterJoin()
         {
+            Audio.Music("music_menu");
             state = State.Join;
             stateTime = 0f;
             hud.ShowJoin(true);
@@ -132,7 +135,7 @@ namespace CrashMates
             if (course != null) Destroy(course.gameObject);
             course = Course.Build(layout);
             Dress.Course(course.transform);
-            course.OnGateOpened += () => Flash("Gate open!");
+            course.OnGateOpened += () => { Flash("Gate open!"); Audio.Say("vo_gate"); };
             rig.course = course;
             checkpointIndex = 0;
             dummy.Respawn(course.StartSpawn, Vector3.forward);
@@ -158,6 +161,7 @@ namespace CrashMates
 
         void EnterCountdown()
         {
+            lastCount = -1;
             state = State.Countdown;
             stateTime = 0f;
             hud.ShowJoin(false);
@@ -196,6 +200,8 @@ namespace CrashMates
 
         void EnterRace()
         {
+            Audio.Say("vo_go");
+            Audio.Music("music_race");
             state = State.Race;
             stateTime = 0f;
             dummy.controlsEnabled = true;
@@ -206,6 +212,7 @@ namespace CrashMates
 
         void EnterFinished()
         {
+            Audio.Say("vo_finish");
             state = State.Finished;
             stateTime = 0f;
             dummy.controlsEnabled = false;
@@ -369,6 +376,8 @@ namespace CrashMates
             PushInput();
             int n = 3 - Mathf.FloorToInt(stateTime / 0.9f);
             hud.center.text = n > 0 ? n.ToString() : "";
+            if (n != lastCount && n > 0) Audio.Say("vo_" + n);
+            lastCount = n;
             if (stateTime >= 2.7f) EnterRace();
             if (AnyBack()) EnterJoin();
         }
@@ -389,6 +398,7 @@ namespace CrashMates
                     checkpointIndex = i;
                     course.MarkReached(cp);
                     Flash(cp.name + "!");
+                    Audio.Say("vo_checkpoint");
                 }
             }
 
@@ -457,6 +467,7 @@ namespace CrashMates
         void RespawnAtCheckpoint()
         {
             var cp = course.checkpoints[checkpointIndex];
+            if (dummy.Center.y < course.killY + 1f) Audio.Play("sfx_splash");
             dummy.Respawn(cp.spawn, Vector3.forward);
             rig.Snap();
             Flash("Oops!");
@@ -498,6 +509,7 @@ namespace CrashMates
             {
                 case "PERFECT":
                     Flash("PERFECT JUMP!");
+                    Audio.Say("vo_perfect");
                     foreach (var s in seats) s.Rumble(0.6f, 0.9f, 0.18f);
                     break;
                 case "GOOD":
