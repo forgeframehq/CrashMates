@@ -106,7 +106,10 @@ namespace CrashMates
                 o.arm = new Vector2(0f, 1f);
                 if (releaseUntil > 0f)
                 {
-                    o.grab = now >= releaseUntil;   // let go, swing, then reach for the next bar
+                    // Let go, swing, then reach for the next bar: only close the hand once it is
+                    // ahead of the human's hand, so we move forward instead of re-grabbing behind.
+                    bool ahead = d.HandPos(me).z > d.HandPos(human).z + 0.25f;
+                    o.grab = now >= releaseUntil && (ahead || now > releaseUntil + 0.8f);
                     if (o.grab && (meHolding || now > releaseUntil + 1.2f)) releaseUntil = -1f;
                 }
                 else o.grab = true;               // hold on while the human swings

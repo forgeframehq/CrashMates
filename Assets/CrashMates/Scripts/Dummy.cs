@@ -258,6 +258,19 @@ namespace CrashMates
             Arm(left);
             Arm(right);
 
+            // Hanging (monkey bars, wall edge): bleed off sideways swing so the body swings along
+            // the course instead of pendulum-ing off the side.
+            if (Hanging)
+            {
+                float k = Mathf.Clamp01(3.5f * Time.fixedDeltaTime);
+                foreach (var rb in parts)
+                {
+                    var v = rb.linearVelocity;
+                    v.x -= v.x * k;
+                    rb.linearVelocity = v;
+                }
+            }
+
             // --- support: hold the pelvis at standing height
             if (supported)
             {
