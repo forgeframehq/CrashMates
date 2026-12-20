@@ -159,14 +159,14 @@ namespace CrashMates
             ControlsColumn(pausePanel.transform, new Vector2(0.06f, 0.28f), new Vector2(0.48f, 0.8f), "XBOX CONTROLLER", Keymap.Pad);
             ControlsColumn(pausePanel.transform, new Vector2(0.52f, 0.28f), new Vector2(0.94f, 0.8f), "KEYBOARD", Keymap.Keyboard);
             pauseControls = MakeText(pausePanel.transform, "Controls", new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.27f), 28, TextAnchor.MiddleCenter);
-            var resume = Panel(pausePanel.transform, new Vector2(0.27f, 0.08f), new Vector2(0.49f, 0.18f));
+            var resume = Panel(pausePanel.transform, new Vector2(0.19f, 0.08f), new Vector2(0.49f, 0.18f));
             resume.color = new Color(1f, 0.80f, 0.10f);
             var rt = MakeText(resume.transform, "Resume", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 40, TextAnchor.MiddleCenter);
             rt.text = "RESUME  (A / Enter)";
             rt.color = new Color(0.05f, 0.07f, 0.15f);
             rt.GetComponent<Outline>().enabled = false;
             Clickable(resume, () => ResumeClicked = true);
-            var quit = Panel(pausePanel.transform, new Vector2(0.51f, 0.08f), new Vector2(0.73f, 0.18f));
+            var quit = Panel(pausePanel.transform, new Vector2(0.51f, 0.08f), new Vector2(0.81f, 0.18f));
             quit.color = PillColor;
             var qt = MakeText(quit.transform, "Quit", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 40, TextAnchor.MiddleCenter);
             qt.text = "QUIT RACE  (B / Esc)";
