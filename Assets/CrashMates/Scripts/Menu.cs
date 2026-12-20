@@ -107,7 +107,7 @@ namespace CrashMates
             Button(t, "JOIN WITH CODE", "+", new Vector2(0.03f, 0.32f), new Vector2(0.35f, 0.42f), false, () => Toast("Online play is coming soon"));
             Button(t, "CUSTOMISE", "*", new Vector2(0.03f, 0.18f), new Vector2(0.35f, 0.28f), false, () => Go(custom));
             NameChip(t);
-            Button(t, "", "@", new Vector2(0.935f, 0.89f), new Vector2(0.985f, 0.975f), false, () => Toast("Settings are coming soon"));
+            Button(t, "", "*", new Vector2(0.935f, 0.89f), new Vector2(0.985f, 0.975f), false, () => Toast("Settings are coming soon"));
             firstOf[main] = play;
         }
 
@@ -333,7 +333,12 @@ namespace CrashMates
             b.onClick.AddListener(() => onClick());
             img.gameObject.AddComponent<Outline>().effectColor = primary ? new Color(1f, 0.95f, 0.6f) : Cyan;
             Text label = null;
-            if (!string.IsNullOrEmpty(text))
+            if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(icon))
+            {
+                var ic = Label(img.transform, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 90, TextAnchor.MiddleCenter);
+                ic.text = icon;
+            }
+            else if (!string.IsNullOrEmpty(text))
             {
                 bool hasIcon = !string.IsNullOrEmpty(icon);
                 if (hasIcon)

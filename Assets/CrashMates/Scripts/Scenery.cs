@@ -43,10 +43,10 @@ namespace CrashMates
                 sky = new Material(skyShader);
                 sky.SetFloat("_SunSize", 0.035f);
                 sky.SetFloat("_SunSizeConvergence", 6f);
-                sky.SetFloat("_AtmosphereThickness", 0.75f);
-                sky.SetColor("_SkyTint", new Color(0.35f, 0.58f, 1f));
+                sky.SetFloat("_AtmosphereThickness", 1.05f);
+                sky.SetColor("_SkyTint", new Color(0.50f, 0.70f, 1f));
                 sky.SetColor("_GroundColor", new Color(0.45f, 0.62f, 0.78f));
-                sky.SetFloat("_Exposure", 1.15f);
+                sky.SetFloat("_Exposure", 1.35f);
                 RenderSettings.skybox = sky;
             }
 
