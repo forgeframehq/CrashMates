@@ -174,7 +174,13 @@ namespace CrashMates
             }
 
             // ---- jumps
-            if (jumpFirst == 0)
+            if (jumpFirst == 0 && jumpL && jumpR && aiSide == 0)
+            {
+                // Both pressed on the very same frame: that's as together as it gets.
+                l.jump = r.jump = true;
+                Flash(-1, "PERFECT"); Flash(+1, "PERFECT");
+            }
+            else if (jumpFirst == 0)
             {
                 if (jumpL && !(aiSide < 0)) BeginJump(-1, now);
                 else if (jumpR && !(aiSide > 0)) BeginJump(+1, now);
