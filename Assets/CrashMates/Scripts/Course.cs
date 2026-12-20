@@ -39,7 +39,7 @@ namespace CrashMates
             public float z;              // passed when the pelvis crosses this z...
             public float minY;           // ...while above this height
             public Vector3 spawn;
-            public Renderer flag;
+            public Renderer flag, flag2;
             public bool reached;
         }
 
@@ -370,9 +370,20 @@ namespace CrashMates
             var cp = new Checkpoint { name = name ?? "Checkpoint " + checkpoints.Count, z = cz, minY = minY, spawn = spawn, reached = checkpoints.Count == 0 };
             if (checkpoints.Count > 0)
             {
-                Look.Prop(transform, PrimitiveType.Cylinder, new Vector3(W / 2f + 0.3f, spawn.y + 1f, cz), new Vector3(0.06f, 1f, 0.06f), Look.White);
-                var flag = Look.Prop(transform, PrimitiveType.Cube, new Vector3(W / 2f + 0.3f - 0.3f, spawn.y + 1.75f, cz), new Vector3(0.6f, 0.4f, 0.03f), Look.Hazard);
-                cp.flag = flag.GetComponent<Renderer>();
+                // Checkpoint flag standing ON the deck edge (it used to stand beside the deck and read as a
+                // block floating over the sea): a weighted base, a pole, and the flag flying outward, away
+                // from the walkway, so nothing hangs over the path.
+                float px = W / 2f - 0.16f;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float x = side * px;
+                    Look.Prop(transform, PrimitiveType.Cylinder, new Vector3(x, spawn.y + 0.04f, cz), new Vector3(0.26f, 0.04f, 0.26f), Look.DummyDark);
+                    Look.Prop(transform, PrimitiveType.Cylinder, new Vector3(x, spawn.y + 1.1f, cz), new Vector3(0.07f, 1.1f, 0.07f), Look.White);
+                    Look.Prop(transform, PrimitiveType.Sphere, new Vector3(x, spawn.y + 2.22f, cz), Vector3.one * 0.12f, Look.Hazard);
+                    var flag = Look.Prop(transform, PrimitiveType.Cube, new Vector3(x + side * 0.33f, spawn.y + 1.9f, cz), new Vector3(0.6f, 0.4f, 0.03f), Look.Hazard);
+                    if (side > 0) cp.flag = flag.GetComponent<Renderer>();
+                    else cp.flag2 = flag.GetComponent<Renderer>();
+                }
             }
             checkpoints.Add(cp);
         }
@@ -431,6 +442,7 @@ namespace CrashMates
         {
             cp.reached = true;
             if (cp.flag != null) cp.flag.sharedMaterial = Look.Mat(Look.Go);
+            if (cp.flag2 != null) cp.flag2.sharedMaterial = Look.Mat(Look.Go);
         }
 
         public void ResetCourse()
@@ -439,6 +451,7 @@ namespace CrashMates
             {
                 checkpoints[i].reached = i == 0;
                 if (checkpoints[i].flag != null) checkpoints[i].flag.sharedMaterial = Look.Mat(Look.Hazard);
+                if (checkpoints[i].flag2 != null) checkpoints[i].flag2.sharedMaterial = Look.Mat(Look.Hazard);
             }
             foreach (var s in sections)
             {

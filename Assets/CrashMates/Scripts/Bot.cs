@@ -19,8 +19,11 @@ namespace CrashMates
         public static bool Wanted()
         {
             foreach (var a in System.Environment.GetCommandLineArgs()) if (a == "-bot") return true;
-            return Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.on"));
+            return Application.isEditor && (File.Exists(Path.Combine(Application.dataPath, "..", "bot.on")) || Solo);
         }
+
+        /// <summary>"bot.solo" next to Assets: the bot joins ONE pad and plays only the left side; the AI buddy plays the right.</summary>
+        public static bool Solo => Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.solo"));
 
         Gamepad padA, padB;
         GamepadState sa, sb;
@@ -39,6 +42,10 @@ namespace CrashMates
         float oneHandT;         // wall: time spent hanging on one hand
         bool letGo;             // monkey bars: the rear hand has been told to let go
         float jumpT;            // time since the last jump press
+        float lyingT;           // time spent lying on a deck (not hanging)
+        float barStillT;        // monkey bars: time hanging without moving forward
+        float barBestZ;
+        float recoverT;         // time since the last get-up press
 
         public void Init(GameFlow f, Dummy d, Course c)
         {
@@ -48,7 +55,7 @@ namespace CrashMates
             string dir = Application.isEditor ? Path.Combine(Application.dataPath, "..", "Logs") : Path.Combine(Application.dataPath, "..");
             Directory.CreateDirectory(dir);
             logPath = Path.Combine(dir, "bot-run.txt");
-            Log($"Bot started {System.DateTime.Now:u}. Two virtual gamepads added.");
+            Log($"Bot started {System.DateTime.Now:u}. Two virtual gamepads added.{(Solo ? " SOLO: left side only, AI buddy on the right." : "")}");
             var parts = new StringBuilder();
             foreach (var s in course.sections) parts.Append($"{s.kind} {s.z0:F1}-{s.z1:F1}  ");
             Log("Course: " + parts);
@@ -85,7 +92,7 @@ namespace CrashMates
                 case "Join":
                     // A on pad A, then A on pad B, then A to start.
                     if (t > 1.0f && t < 1.05f) Press(ref sa);
-                    if (t > 1.5f && t < 1.55f) Press(ref sb);
+                    if (t > 1.5f && t < 1.55f && !Solo) Press(ref sb);
                     if (t > 2.2f && t < 2.25f) Press(ref sa);
                     break;
                 case "Finished":
@@ -114,12 +121,15 @@ namespace CrashMates
         {
             bool aIsLeft = flow.LeftSeatIsFirst;
             bool usePadA = leftSide == aIsLeft;
+            if (Solo && !leftSide) return;      // the AI buddy plays this half
             ref GamepadState s = ref (usePadA ? ref sa : ref sb);
             s.leftStick = leg;
             s.rightStick = arm;
             s.rightTrigger = grab ? 1f : 0f;
             if (jump) s = s.WithButton(GamepadButton.South);
+            if (getUpNow) s = s.WithButton(GamepadButton.East);
         }
+        bool getUpNow;
 
         void Drive()
         {
@@ -227,6 +237,14 @@ namespace CrashMates
                 else { grabL = grabR = true; legL = legR = new Vector2(0f, 0.5f); }
                 if (letGo) { if (hand == 0) grabL = false; else grabR = false; }
                 if (p.z > k1 + 0.05f) { grabL = grabR = false; legL = legR = new Vector2(0f, 1f); }   // over the landing: drop
+                // Hanging near the far end without getting any further (the last bar sits short of the
+                // landing lip): swing forward hard, then let go with both hands at the front of the swing.
+                if (p.z > barBestZ + 0.15f) { barBestZ = p.z; barStillT = 0f; } else barStillT += Time.deltaTime;
+                if (barStillT > 4f && p.z > k1 - 1.6f)
+                {
+                    legL = legR = new Vector2(0f, 1f);
+                    if (dummy.chest.GetComponent<Rigidbody>().linearVelocity.z > 0.4f) { grabL = grabR = false; barStillT = 2.5f; }
+                }
             }
             else if (atBars)
             {
@@ -247,7 +265,16 @@ namespace CrashMates
                 Walk(fwd, ref legL, ref legR);
             }
             else Walk(fwd, ref legL, ref legR);
+            if (!atBars || dummy.Supported) { barStillT = 0f; barBestZ = p.z; }
 
+            // Lying on a deck for a while (not hanging): press get-up (B) on both pads.
+            float tilt = Vector3.Angle(dummy.chest.transform.up, Vector3.up);
+            recoverT += Time.deltaTime;
+            if (dummy.Supported && !dummy.Hanging && tilt > 65f) lyingT += Time.deltaTime; else lyingT = 0f;
+            bool getUp = lyingT > 2f && recoverT > 1.5f;
+            if (getUp) { recoverT = 0f; Log($"lying at z={p.z:F1} -> get up"); }
+
+            getUpNow = getUp;
             Side(true, legL, armL, grabL, jump);
             Side(false, legR, armR, grabR, jump);
 
