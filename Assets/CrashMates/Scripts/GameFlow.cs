@@ -59,6 +59,8 @@ namespace CrashMates
             dummy.controlsEnabled = false;
             rig.target = dummy.pelvis.transform;
             rig.Snap();
+            dummy.OnStepSide += OnStep;
+            dummy.OnJumpResult += OnJumpResult;
 
             best = PlayerPrefs.GetFloat("best", 0f);
             EnterJoin();
@@ -142,6 +144,8 @@ namespace CrashMates
         void Update()
         {
             stateTime += Time.deltaTime;
+            foreach (var s in seats) s.UpdateRumble();
+            if (rhythmUntil > 0f && Time.time > rhythmUntil) { hud.sides.text = ""; rhythmUntil = 0f; }
             DropDisconnected();
             switch (state)
             {
@@ -316,9 +320,57 @@ namespace CrashMates
 
         bool AnyBack()
         {
-            foreach (var s in seats) if (s.BackPressed()) return true;
+            foreach (var s in seats) if (s.BackPressed(false)) return true;
             return false;
         }
+
+        Seat SeatFor(Dummy.Side side) => side == dummy.left ? leftSeat : rightSeat;
+
+        // ---------------------------------------------------------------- feel cues
+
+        float rhythmUntil;
+
+        /// <summary>Each step buzzes the pad of the player whose leg it was; a rhythm streak shows on screen.</summary>
+        void OnStep(Dummy.Side side, int streak)
+        {
+            if (state != State.Race && state != State.Countdown) return;
+            var seat = SeatFor(side);
+            float strength = streak >= 3 ? 0.55f : 0.3f;
+            seat?.Rumble(strength * 0.6f, strength, 0.07f);
+            if (streak >= 3)
+            {
+                var l = leftSeat ?? seats[0];
+                var r = rightSeat ?? seats[0];
+                string word = side == dummy.left ? "LEFT!" : "RIGHT!";
+                var c = side == dummy.left ? l.color : r.color;
+                hud.sides.text = $"<color=#{Hud.Hex(c)}>{word}</color>  IN SYNC x{streak}";
+                rhythmUntil = Time.time + 0.9f;
+            }
+        }
+
+        void OnJumpResult(string quality, Dummy.Side hopped)
+        {
+            switch (quality)
+            {
+                case "PERFECT":
+                    Flash("PERFECT JUMP!");
+                    foreach (var s in seats) s.Rumble(0.6f, 0.9f, 0.18f);
+                    break;
+                case "GOOD":
+                    foreach (var s in seats) s.Rumble(0.4f, 0.6f, 0.12f);
+                    break;
+                case "WOBBLY":
+                    Flash("Wobbly jump!");
+                    foreach (var s in seats) s.Rumble(0.5f, 0.3f, 0.15f);
+                    break;
+                case "HOP":
+                    if (seats.Count >= 2) Flash("Jump TOGETHER!");
+                    SeatFor(hopped)?.Rumble(0.3f, 0.2f, 0.1f);
+                    break;
+            }
+        }
+
+        void OnDisable() => InputSystem.ResetHaptics();
 
         void DropDisconnected()
         {
@@ -346,8 +398,8 @@ namespace CrashMates
         }
 
         static string HelpDuo() =>
-            "Controller: L-stick = your leg (flick, let go = step) · R-stick = your arm · Trigger = grab · A = jump (together!) · Y = respawn\n" +
-            "Keyboard left: WASD leg · TFGH arm · Shift/E grab · Space jump · Z respawn     Keyboard right: Arrows leg · IJKL arm · RShift grab · Enter jump";
+            "Controller: L-stick = your leg (flick, let go = step) · R-stick = your arm · Trigger = grab · A = jump (together!) · B = get up · Y = respawn\n" +
+            "Keyboard left: WASD leg · TFGH arm · Shift/E grab · Space jump · Q get up · Z respawn     Keyboard right: Arrows leg · IJKL arm · RShift grab · Enter jump · RCtrl get up";
 
         static string HelpSolo(Seat s) => s.kind == DeviceKind.Gamepad
             ? "Solo: L-stick = left leg · R-stick = right leg · LT / RT = grab with that hand (pull that stick down to climb) · A = jump · Y = respawn"

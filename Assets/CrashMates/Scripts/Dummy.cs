@@ -58,6 +58,17 @@ namespace CrashMates
         public Vector3 inputForward = Vector3.forward, inputRight = Vector3.right;
         public System.Action<Vector3> OnStep;
         public System.Action OnJump;
+        /// <summary>A side stepped: (side, in-sync streak). Streak counts good alternating steps.</summary>
+        public System.Action<Side, int> OnStepSide;
+        /// <summary>Jump result: "PERFECT", "GOOD", "WOBBLY" or "HOP" (with the side that hopped, else null).</summary>
+        public System.Action<string, Side> OnJumpResult;
+
+        // ---- feel ----
+        public float syncBoostPerStep = 0.07f;   // extra step speed per in-sync step beyond the 2nd
+        public int syncBoostMaxSteps = 4;        // so at most +28%
+        int syncStreak;
+        float recoverReadyAt;
+        public int SyncStreak => syncStreak;
 
         readonly HashSet<Collider> own = new HashSet<Collider>();
         readonly Dictionary<Rigidbody, Vector3> spawnOffset = new Dictionary<Rigidbody, Vector3>();
@@ -212,6 +223,19 @@ namespace CrashMates
             if (r.jump) right.jumpAt = Time.time;
             left.input = l;
             right.input = r;
+            if (controlsEnabled && (l.recover || r.recover)) Recover();
+        }
+
+        /// <summary>B: a heave back onto your feet when you're down or toppling (short cooldown).</summary>
+        public void Recover()
+        {
+            float now = Time.time;
+            if (now < recoverReadyAt || chest == null) return;
+            float tilt = Vector3.Angle(chest.transform.up, Vector3.up);
+            if (tilt < 30f) return;
+            getUpUntil = now + 1.0f;
+            lyingTime = 0f;
+            recoverReadyAt = now + 2.0f;
         }
 
         void FixedUpdate()
@@ -335,7 +359,16 @@ namespace CrashMates
         void Step(Side s, float now)
         {
             bool alternate = lastStepSide != s.sign || now - lastStepAt > 1.2f;
-            float speed = stepSpeed * Mathf.Lerp(0.55f, 1f, s.pendingMag) * (alternate ? 1f : shuffleFactor);
+            bool sameLeg = !alternate;
+            // In-sync rhythm: LEFT! RIGHT! LEFT! RIGHT! at a steady pace builds a streak that adds speed.
+            float gap = now - lastStepAt;
+            if (sameLeg) syncStreak = 0;
+            else if (lastStepSide != s.sign && gap > 0.18f && gap < 0.9f) syncStreak++;
+            else syncStreak = 1;
+            float boost = 1f + syncBoostPerStep * Mathf.Clamp(syncStreak - 2, 0, syncBoostMaxSteps);
+            float speed = stepSpeed * Mathf.Lerp(0.55f, 1f, s.pendingMag) * (alternate ? 1f : shuffleFactor) * boost;
+            // Same leg twice: a little stagger toward that side.
+            if (sameLeg) chest.AddTorque(facing * (-s.sign) * 1.6f, ForceMode.VelocityChange);
             Vector3 push = s.pendingDir * speed + Vector3.up * 0.5f;
             foreach (var rb in parts) rb.AddForce(push, ForceMode.VelocityChange);
             facing = Vector3.Slerp(facing, s.pendingDir, 0.5f);
@@ -344,6 +377,7 @@ namespace CrashMates
             lastStepSide = s.sign;
             lastStepAt = now;
             OnStep?.Invoke(s.foot.position);
+            OnStepSide?.Invoke(s, syncStreak);
         }
 
         void Arm(Side s)
@@ -431,24 +465,47 @@ namespace CrashMates
             s.grabbedBody = null;
         }
 
+        /// <summary>
+        /// Jumping rewards pressing A together: within 0.15 s = a clean big jump, then it tilts
+        /// more the later the second press (up to 0.5 s). One player alone = a one-legged hop
+        /// that tips toward that side (faceplant material).
+        /// </summary>
         void Jump(float now)
         {
             float a = left.jumpAt, b = right.jumpAt;
-            bool both = a > 0f && b > 0f && Mathf.Abs(a - b) < 0.3f;
-            if (both)
+            if (a > 0f && b > 0f)
             {
-                if (supported && now - lastJumpAt > 0.5f) DoJump(bigJump, 1.4f, now);
+                float diff = Mathf.Abs(a - b);
+                Side late = a > b ? left : right;
+                if (supported && now - lastJumpAt > 0.5f)
+                {
+                    if (diff < 0.15f) { DoJump(bigJump, 1.4f, now); OnJumpResult?.Invoke("PERFECT", null); }
+                    else if (diff < 0.3f) { DoJump(bigJump * 0.92f, 1.2f, now); Tip(late, 1.2f, 0f); OnJumpResult?.Invoke("GOOD", null); }
+                    else { DoJump(bigJump * 0.78f, 1.0f, now); Tip(late, 2.6f, 0.6f); OnJumpResult?.Invoke("WOBBLY", null); }
+                }
                 left.jumpAt = right.jumpAt = -10f;
                 return;
             }
             foreach (var s in Sides())
             {
-                if (s.jumpAt > 0f && now - s.jumpAt > 0.3f)
+                if (s.jumpAt > 0f && now - s.jumpAt > 0.5f)
                 {
-                    if (supported && now - lastJumpAt > 0.5f) DoJump(smallHop, 0.4f, now);
+                    if (supported && now - lastJumpAt > 0.5f)
+                    {
+                        DoJump(smallHop, 0.4f, now);
+                        Tip(s, 1.8f, 1.4f);
+                        OnJumpResult?.Invoke("HOP", s);
+                    }
                     s.jumpAt = -10f;
                 }
             }
+        }
+
+        /// <summary>Spin the torso toward a side (roll) and forward (pitch), in rad/s.</summary>
+        void Tip(Side toward, float roll, float pitch)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, facing);
+            chest.AddTorque(facing * (-toward.sign) * roll + right * pitch, ForceMode.VelocityChange);
         }
 
         void DoJump(float up, float forward, float now)

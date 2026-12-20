@@ -11,6 +11,7 @@ namespace CrashMates
         public bool grab;        // hand closes on whatever it touches
         public bool jump;        // pressed this frame; both sides together = big jump
         public bool respawn;     // pressed this frame
+        public bool recover;     // pressed this frame: help the body back up (B)
     }
 
     public enum DeviceKind { Gamepad, KeyboardLeft, KeyboardRight }
@@ -47,14 +48,35 @@ namespace CrashMates
             }
         }
 
-        public bool BackPressed()
+        /// <summary>Leave. On the menu B works too; during a run only View/Esc, because B is "recover".</summary>
+        public bool BackPressed(bool menu = true)
         {
             var kb = Keyboard.current;
             switch (kind)
             {
                 case DeviceKind.KeyboardLeft:
                 case DeviceKind.KeyboardRight: return kb != null && kb.escapeKey.wasPressedThisFrame;
-                default: return pad != null && (pad.buttonEast.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame);
+                default: return pad != null && ((menu && pad.buttonEast.wasPressedThisFrame) || pad.selectButton.wasPressedThisFrame);
+            }
+        }
+
+        // ---------- rumble ----------
+
+        float rumbleUntil;
+
+        public void Rumble(float low, float high, float seconds)
+        {
+            if (kind != DeviceKind.Gamepad || pad == null) return;
+            pad.SetMotorSpeeds(low, high);
+            rumbleUntil = Time.unscaledTime + seconds;
+        }
+
+        public void UpdateRumble()
+        {
+            if (rumbleUntil > 0f && Time.unscaledTime > rumbleUntil && pad != null)
+            {
+                pad.SetMotorSpeeds(0f, 0f);
+                rumbleUntil = 0f;
             }
         }
 
@@ -73,6 +95,7 @@ namespace CrashMates
                     s.grab = kb.leftShiftKey.isPressed || kb.eKey.isPressed;
                     s.jump = kb.spaceKey.wasPressedThisFrame;
                     s.respawn = kb.zKey.wasPressedThisFrame;
+                    s.recover = kb.qKey.wasPressedThisFrame;
                     break;
                 case DeviceKind.KeyboardRight:
                     if (kb == null) break;
@@ -82,6 +105,7 @@ namespace CrashMates
                     s.grab = kb.rightShiftKey.isPressed || kb.slashKey.isPressed;
                     s.jump = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
                     s.respawn = kb.backspaceKey.wasPressedThisFrame;
+                    s.recover = kb.rightCtrlKey.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame;
                     break;
                 default:
                     if (pad == null) break;
@@ -91,6 +115,7 @@ namespace CrashMates
                           || pad.leftTrigger.ReadValue() > 0.35f || pad.leftShoulder.isPressed;
                     s.jump = pad.buttonSouth.wasPressedThisFrame;
                     s.respawn = pad.buttonNorth.wasPressedThisFrame;
+                    s.recover = pad.buttonEast.wasPressedThisFrame;
                     break;
             }
             return s;
@@ -103,7 +128,7 @@ namespace CrashMates
             left = new SideInput();
             right = new SideInput();
             var kb = Keyboard.current;
-            bool jump = false, respawn = false;
+            bool jump = false, respawn = false, recover = false;
             switch (kind)
             {
                 case DeviceKind.KeyboardLeft:
@@ -115,6 +140,7 @@ namespace CrashMates
                     right.grab = kb.rightShiftKey.isPressed || kb.slashKey.isPressed;
                     jump = kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame;
                     respawn = kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame;
+                    recover = kb.qKey.wasPressedThisFrame || kb.rightCtrlKey.wasPressedThisFrame;
                     break;
                 default:
                     if (pad == null) break;
@@ -124,12 +150,14 @@ namespace CrashMates
                     right.grab = pad.rightTrigger.ReadValue() > 0.35f || pad.rightShoulder.isPressed;
                     jump = pad.buttonSouth.wasPressedThisFrame;
                     respawn = pad.buttonNorth.wasPressedThisFrame;
+                    recover = pad.buttonEast.wasPressedThisFrame;
                     break;
             }
             SoloArm(ref left);
             SoloArm(ref right);
             left.jump = right.jump = jump;
             left.respawn = respawn;
+            left.recover = recover;
         }
 
         /// <summary>Solo has no spare stick for arms: holding grab reaches up and forward,
