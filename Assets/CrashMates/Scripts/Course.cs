@@ -165,20 +165,21 @@ namespace CrashMates
             Floor("Start", y, z, 10f, Look.Ground);
             AddCheckpoint(-1f, -1f, new Vector3(0, y, z + 2f), "Start");
             Look.Box(transform, "StartLine", new Vector3(0, y + 0.005f, z + 3.2f), new Vector3(W, 0.01f, 0.15f), Look.White);
-            AddHint(s, z - 5f, z + 9.5f, "Flick your stick to swing your leg, let go to plant it. Take turns: left, right, left...");
+            AddHint(s, z - 5f, z + 9.5f, H("Press STEP when your slider is in the green gap. Take turns: left, right, left...", "Flick your stick to swing your leg, let go to plant it. Take turns: left, right, left..."));
             s.keyZ0 = s.keyZ1 = z + 3.2f;
             z += 10f;
         }
 
         void BuildSteps(Section s)
         {
-            // Three small steps up to +0.6 m.
+            // Three gentle steps up to +0.36 m (0.12 m rise each: easy for new players).
+            const float rise = 0.12f;
             for (int i = 0; i < 3; i++)
-                Floor("Step" + (i + 1), y + 0.2f * (i + 1), z + 1.5f * i, 1.5f, i % 2 == 0 ? Look.GroundAlt : Look.Ground);
-            AddHint(s, z - 0.5f, z + 4.5f, "Steps: lift your knee a little higher.");
+                Floor("Step" + (i + 1), y + rise * (i + 1), z + 1.5f * i, 1.5f, i % 2 == 0 ? Look.GroundAlt : Look.Ground);
+            AddHint(s, z - 0.5f, z + 4.5f, H("Little steps up! Keep the rhythm going.", "Steps: lift your knee a little higher."));
             s.keyZ0 = z; s.keyZ1 = z + 4.5f;
             z += 4.5f;
-            y += 0.6f;
+            y += rise * 3f;
         }
 
         void BuildGap(Section s)
@@ -189,7 +190,7 @@ namespace CrashMates
             Hazard(g0, g1, y);
             Floor("PostGap", y, g1, 3f, Look.GroundAlt);
             AddCheckpoint(g1 + 1.3f, y - 0.4f, new Vector3(0, y, g1 + 1.8f));
-            AddHint(s, z + 1f, g1 + 0.3f, "Gap! Both press JUMP at the same moment for a big jump.");
+            AddHint(s, z + 1f, g1 + 0.3f, H("Gap! One of you presses JUMP, the other hits their JUMP bar in the gap.", "Gap! Both press JUMP at the same moment for a big jump."));
             s.keyZ0 = g0; s.keyZ1 = g1;
             z = g1 + 3f;
         }
@@ -203,7 +204,7 @@ namespace CrashMates
             y += 1.6f;
             Floor("Upper", y, face, 3.5f, Look.Ground);
             AddCheckpoint(face + 2f, y - 0.4f, new Vector3(0, y, face + 2.5f));
-            AddHint(s, z + 0.3f, face + 1.5f, "Wall: reach up, hold GRAB on the top edge, then pull your arm stick DOWN to climb.");
+            AddHint(s, z + 0.3f, face + 1.5f, H("Wall! Arms up, hold GRAB on the edge, then hit the circle meter to heave up.", "Wall: reach up, hold GRAB on the top edge, then pull your arm stick DOWN to climb."));
             s.keyZ0 = face; s.keyZ1 = face + 0.5f;
             z = face + 3.5f;
         }
@@ -228,7 +229,7 @@ namespace CrashMates
             Hazard(p0, p1, y);
             Floor("Landing", y, p1, 3.3f, Look.GroundAlt);
             AddCheckpoint(p1 + 2.8f, y - 0.4f, new Vector3(0, y, p1 + 3.1f));
-            AddHint(s, z + 2f, p1 + 0.6f, "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!");
+            AddHint(s, z + 2f, p1 + 0.6f, H("Monkey bars! Grab a bar, time the swing meter, grab the next one. One hand each!", "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!"));
             s.keyZ0 = p0; s.keyZ1 = p1;
             z = p1 + 3.3f;
         }
@@ -270,7 +271,7 @@ namespace CrashMates
             s.gate = gate;
             s.gateClosed = gate.position;
             s.open = false;
-            AddHint(s, z + 0.5f, z + 4.5f, "Gate's shut. Grab the lever and pull it (arm stick down) or shove it over.");
+            AddHint(s, z + 0.5f, z + 4.5f, H("Gate's shut! Walk up to the lever and play the arrows to pull it.", "Gate's shut. Grab the lever and pull it (arm stick down) or shove it over."));
             s.keyZ0 = z + 2.2f; s.keyZ1 = gz;
             z += 5f;
         }
@@ -297,7 +298,7 @@ namespace CrashMates
             Hazard(b0, b1, y);
             Floor("PostBeam", y, b1, 3f, Look.GroundAlt);
             AddCheckpoint(b1 + 1.5f, y - 0.4f, new Vector3(0, y, b1 + 2f));
-            AddHint(s, z - 0.5f, b1 + 0.5f, "Balance beam! Tiny steps, one at a time. Stay in the middle.");
+            AddHint(s, z - 0.5f, b1 + 0.5f, H("Balance beam! The gap is narrow here: careful, steady presses.", "Balance beam! Tiny steps, one at a time. Stay in the middle."));
             s.keyZ0 = b0; s.keyZ1 = b1;
             z = b1 + 3f;
         }
@@ -323,7 +324,7 @@ namespace CrashMates
             s.moverLength = L;
             s.angle = 90f;   // start pointing back down the course, off the track
             hub.rotation = Quaternion.Euler(0f, s.angle, 0f);
-            AddHint(s, z - 0.5f, z + 9.5f, "Sweeper! When the bar comes at you, both press JUMP together.");
+            AddHint(s, z - 0.5f, z + 9.5f, H("Sweeper! When the bar comes at you, JUMP and hit the JUMP bar together.", "Sweeper! When the bar comes at you, both press JUMP together."));
             s.keyZ0 = s.keyZ1 = pz;
             z += 10f;
         }
@@ -387,6 +388,9 @@ namespace CrashMates
             }
             checkpoints.Add(cp);
         }
+
+        // Hint text for the timing controls (default) or the older stick walking (test bot without bot.timing).
+        static string H(string timing, string sticks) => Keymap.Timing ? timing : sticks;
 
         void AddHint(Section s, float from, float to, string text) => hints.Add(new Hint { fromZ = from, toZ = to, text = text });
 

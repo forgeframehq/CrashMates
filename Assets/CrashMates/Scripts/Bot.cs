@@ -25,6 +25,10 @@ namespace CrashMates
         /// <summary>"bot.solo" next to Assets: the bot joins ONE pad and plays only the left side; the AI buddy plays the right.</summary>
         public static bool Solo => Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.solo"));
 
+        /// <summary>"bot.timing" next to Assets: GameFlow turns timing controls on and the bot plays the bars:
+        /// A when its slider is in the gap, X to start a jump (and on its JUMP bar), D-pad for arrow sequences.</summary>
+        public static bool TimingOn => Keymap.Timing;
+
         Gamepad padA, padB;
         GamepadState sa, sb;
         GameFlow flow;
@@ -46,6 +50,11 @@ namespace CrashMates
         float barStillT;        // monkey bars: time hanging without moving forward
         float barBestZ;
         float recoverT;         // time since the last get-up press
+        readonly float[] pressedStart = { -9f, -9f };     // timing: bar.start we already pressed for (L, R)
+        readonly float[] pressedJump = { -9f, -9f };
+        object pressedNote;                                // arrow sequence: last note pressed
+        System.Reflection.FieldInfo seqField;
+        int steps, arrowsPressed;
 
         public void Init(GameFlow f, Dummy d, Course c)
         {
@@ -55,7 +64,7 @@ namespace CrashMates
             string dir = Application.isEditor ? Path.Combine(Application.dataPath, "..", "Logs") : Path.Combine(Application.dataPath, "..");
             Directory.CreateDirectory(dir);
             logPath = Path.Combine(dir, "bot-run.txt");
-            Log($"Bot started {System.DateTime.Now:u}. Two virtual gamepads added.{(Solo ? " SOLO: left side only, AI buddy on the right." : "")}");
+            Log($"Bot started {System.DateTime.Now:u}. Two virtual gamepads added.{(Solo ? " SOLO: left side only, AI buddy on the right." : "")}{(TimingOn ? " TIMING controls." : "")}");
             var parts = new StringBuilder();
             foreach (var s in course.sections) parts.Append($"{s.kind} {s.z0:F1}-{s.z1:F1}  ");
             Log("Course: " + parts);
@@ -98,7 +107,7 @@ namespace CrashMates
                 case "Finished":
                     if (flow.StateTime > 2f && flow.StateTime < 2.05f)
                     {
-                        Log($"FINISHED run {runs + 1} in {flow.RaceTime:F1}s");
+                        Log($"FINISHED run {runs + 1} in {flow.RaceTime:F1}s{(TimingOn ? $" (timing: {steps} step presses, {arrowsPressed} arrows)" : "")}");
                         runs++;
                         bestZ = 0f;             // a new lap starts back at the start
                         lastProgressT = t;
@@ -126,8 +135,45 @@ namespace CrashMates
             s.leftStick = leg;
             s.rightStick = arm;
             s.rightTrigger = grab ? 1f : 0f;
-            if (jump) s = s.WithButton(GamepadButton.South);
+            if (jump && (!TimingOn || leftSide)) s = s.WithButton(TimingOn ? GamepadButton.West : GamepadButton.South);   // timing: one side starts the jump, the other answers on its JUMP bar
             if (getUpNow) s = s.WithButton(GamepadButton.East);
+            if (TimingOn) TimingPress(leftSide ? -1 : +1, ref s);
+        }
+
+        // Timing pilot: press A when this side's slider is inside 40% of the gap, X on its JUMP bar,
+        // and the D-pad arrow for this side's arrow-sequence notes as they reach the ring.
+        void TimingPress(int side, ref GamepadState s)
+        {
+            var w = TimingWalk.Current;
+            if (w == null) return;
+            float now = Time.time;
+            int k = side < 0 ? 0 : 1;
+            var b = w.BarOf(side);
+            if (b.jump)
+            {
+                if (pressedJump[k] != b.start && b.Off(now) < w.gapHalf * 0.4f) { pressedJump[k] = b.start; s = s.WithButton(GamepadButton.West); }
+            }
+            else if (b.active && b.start >= 0f && pressedStart[k] != b.start && b.Off(now) < w.GapHalfNow * 0.4f)
+            {
+                pressedStart[k] = b.start;
+                s = s.WithButton(GamepadButton.South);
+                steps++;
+            }
+
+            if (seqField == null) seqField = typeof(GameFlow).GetField("seq", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var seq = seqField?.GetValue(flow) as ArrowSeq;
+            if (seq == null || seq.Done) return;
+            foreach (var n in seq.notes)
+            {
+                if (n.result != null) continue;
+                if (n.side != 0 && n.side != side) continue;
+                if (n.side == 0 && side > 0 && !Solo) continue;    // shared notes: the left pad plays them
+                if (now < n.t - 0.03f || ReferenceEquals(n, pressedNote)) return;
+                pressedNote = n;
+                arrowsPressed++;
+                s = s.WithButton(n.dir == 1 ? GamepadButton.DpadUp : n.dir == 2 ? GamepadButton.DpadRight : n.dir == 3 ? GamepadButton.DpadDown : GamepadButton.DpadLeft);
+                return;
+            }
         }
         bool getUpNow;
 
@@ -275,6 +321,12 @@ namespace CrashMates
             if (getUp) { recoverT = 0f; Log($"lying at z={p.z:F1} -> get up"); }
 
             getUpNow = getUp;
+            if (TimingOn && !dummy.Hanging)
+            {
+                // Timing: the stick only steers the next step (read at the press), so keep it pointing ahead.
+                Vector2 st = onBeam ? new Vector2(Mathf.Clamp(-p.x * 2f, -0.7f, 0.7f), 0.8f) : fwd;
+                legL = legR = st.normalized;
+            }
             Side(true, legL, armL, grabL, jump);
             Side(false, legR, armR, grabR, jump);
 
