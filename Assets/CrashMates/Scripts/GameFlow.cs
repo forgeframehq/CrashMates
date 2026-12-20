@@ -181,7 +181,7 @@ namespace CrashMates
             hud.ShowTutorial(null, null, null);
             // The test bot drives the older stick walking, unless "bot.timing" sits next to Assets
             // (then it plays the timing bars: reads TimingWalk.Current and presses A in the gap).
-            Keymap.Timing = !Bot.Wanted() || System.IO.File.Exists(System.IO.Path.Combine(Application.dataPath, "..", "bot.timing"));
+            Keymap.Timing = !Bot.Wanted() || Bot.TimingWanted;
             walk.Reset();
             walk.soloBoth = SoloBoth;
             walk.aiSide = WithBuddy ? (swapped ? -1 : +1) : 0;

@@ -23,7 +23,16 @@ namespace CrashMates
         }
 
         /// <summary>"bot.solo" next to Assets: the bot joins ONE pad and plays only the left side; the AI buddy plays the right.</summary>
-        public static bool Solo => Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.solo"));
+        public static bool Solo => Arg("-solo") || (Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.solo")));
+
+        /// <summary>Timing controls for the bot: "bot.timing" next to Assets, or "-timing" on a build's command line.</summary>
+        public static bool TimingWanted => Arg("-timing") || (Application.isEditor && File.Exists(Path.Combine(Application.dataPath, "..", "bot.timing")));
+
+        static bool Arg(string name)
+        {
+            foreach (var a in System.Environment.GetCommandLineArgs()) if (a == name) return true;
+            return false;
+        }
 
         /// <summary>"bot.timing" next to Assets: GameFlow turns timing controls on and the bot plays the bars:
         /// A when its slider is in the gap, X to start a jump (and on its JUMP bar), D-pad for arrow sequences.</summary>

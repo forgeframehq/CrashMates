@@ -133,7 +133,8 @@ namespace CrashMates
 
             // How to Play card (right side, clear of the dummy) and the pause screen.
             tutorialPanel = Group("Tutorial");
-            var tb = Panel(tutorialPanel.transform, new Vector2(0.64f, 0.3f), new Vector2(0.985f, 0.82f));
+            // Top edge stays under the hint bar (0.745) so the two never overlap.
+            var tb = Panel(tutorialPanel.transform, new Vector2(0.64f, 0.28f), new Vector2(0.985f, 0.73f));
             tb.color = new Color(0.05f, 0.08f, 0.18f, 0.9f);
             tb.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.80f, 0.10f);
             tutTitle = MakeText(tb.transform, "TutTitle", new Vector2(0.05f, 0.83f), new Vector2(0.95f, 0.97f), 44, TextAnchor.MiddleLeft);
@@ -201,6 +202,12 @@ namespace CrashMates
         {
             bool on = !string.IsNullOrEmpty(title);
             if (tutorialPanel.activeSelf != on) tutorialPanel.SetActive(on);
+            // The "sides" line moves left while the card is up, so it never runs under the card.
+            if (sides != null)
+            {
+                sides.rectTransform.anchorMin = new Vector2(on ? 0.12f : 0.25f, sides.rectTransform.anchorMin.y);
+                sides.rectTransform.anchorMax = new Vector2(on ? 0.62f : 0.75f, sides.rectTransform.anchorMax.y);
+            }
             if (!on) return;
             tutTitle.text = title; tutBody.text = body; tutFoot.text = foot;
             for (int i = 0; i < tutCaps.Length; i++)

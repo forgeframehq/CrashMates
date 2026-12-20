@@ -33,7 +33,7 @@ namespace CrashMates
 
         Font font;
         RectTransform root;
-        GameObject main, modes, multi, custom;
+        GameObject main, modes, multi, custom, settings;
         GameObject current;
         Text toast; float toastUntil;
         readonly Stack<GameObject> history = new Stack<GameObject>();
@@ -89,11 +89,15 @@ namespace CrashMates
             BuildModes();
             BuildMulti();
             BuildCustomise();
+            BuildSettings();
 
-            toast = Label(root, new Vector2(0.3f, 0.05f), new Vector2(0.7f, 0.12f), 40, TextAnchor.MiddleCenter);
-            var tb = toast.gameObject.AddComponent<Shadow>();
-            tb.effectDistance = new Vector2(3, -3);
+            // Toast: a navy pill near the top, clear of every page's buttons.
+            toastBox = Box(root, new Vector2(0.42f, 0.775f), new Vector2(0.92f, 0.86f), Navy);
+            toastBox.gameObject.AddComponent<Outline>().effectColor = Orange;
+            toast = Label(toastBox.transform, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), 40, TextAnchor.MiddleCenter);
+            toast.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             toast.text = "";
+            toastBox.gameObject.SetActive(false);
             Show(main, false);
         }
 
@@ -107,11 +111,15 @@ namespace CrashMates
             edge.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -7f);
             Logo(t, new Vector2(0.03f, 0.64f), new Vector2(0.38f, 0.96f), 150);
             var play = Button(t, "PLAY", ">", new Vector2(0.03f, 0.46f), new Vector2(0.36f, 0.57f), true, () => Go(modes));
-            Button(t, "JOIN WITH CODE", "+", new Vector2(0.03f, 0.32f), new Vector2(0.35f, 0.42f), false, () => Toast("Online play is coming soon"));
+            Soon(Button(t, "JOIN WITH CODE", "+", new Vector2(0.03f, 0.32f), new Vector2(0.35f, 0.42f), false, () => Toast("Online play is coming soon")));
             Button(t, "CUSTOMISE", "*", new Vector2(0.03f, 0.18f), new Vector2(0.35f, 0.28f), false, () => Go(custom));
             Button(t, "HOW TO PLAY", "?", new Vector2(0.03f, 0.04f), new Vector2(0.35f, 0.14f), false, () => OnTutorial?.Invoke());
             NameChip(t);
-            Button(t, "", "*", new Vector2(0.935f, 0.89f), new Vector2(0.985f, 0.975f), false, () => Toast("Settings are coming soon"));
+            // Settings cog sits left of the name chip: the far top-right corner is where Windows
+            // shows its snap-layout popup over a borderless full-screen window.
+            var cog = Button(t, "", "*", new Vector2(0.69f, 0.89f), new Vector2(0.74f, 0.975f), false, () => Go(settings));
+            // Nothing sits beside the cog, so automatic navigation would trap a pad or keyboard on it.
+            cog.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = play, selectOnDown = play };
             firstOf[main] = play;
         }
 
@@ -121,9 +129,9 @@ namespace CrashMates
             var t = modes.transform;
             Header(t, "CHOOSE A MODE");
             NameChip(t);
-            var a = Card(t, 0, "ADVENTURE", "Handcrafted courses", new Color(0.15f, 0.62f, 0.85f), "SEASIDE  MAYHEM", GameMode.Adventure);
-            Card(t, 1, "CHAOS", "A new course every run", new Color(0.55f, 0.28f, 0.80f), "FACTORY  FRENZY", GameMode.Chaos);
-            Card(t, 2, "TIME TRIAL", "Beat your best time", new Color(0.98f, 0.52f, 0.28f), "SKYLINE  SPRINT", GameMode.TimeTrial);
+            var a = Card(t, 0, "ADVENTURE", "Handcrafted courses", new Color(0.15f, 0.62f, 0.85f), "SEASIDE  SPRINT", GameMode.Adventure);
+            Card(t, 1, "CHAOS", "A new course every run", new Color(0.55f, 0.28f, 0.80f), "SEASIDE  SHUFFLE", GameMode.Chaos);
+            Card(t, 2, "TIME TRIAL", "Beat your best time", new Color(0.98f, 0.52f, 0.28f), "SEASIDE  AGAINST THE CLOCK", GameMode.TimeTrial);
             var chip = Box(t, new Vector2(0.02f, 0.04f), new Vector2(0.26f, 0.13f), Navy);
             chip.gameObject.AddComponent<Outline>().effectColor = Cyan;
             var l = Label(chip.transform, new Vector2(0.06f, 0f), new Vector2(0.94f, 1f), 44, TextAnchor.MiddleCenter);
@@ -139,11 +147,11 @@ namespace CrashMates
             var t = multi.transform;
             Header(t, "PLAY TOGETHER");
             NameChip(t);
-            Button(t, "QUICK MATCH", ">>", new Vector2(0.3f, 0.60f), new Vector2(0.7f, 0.72f), false, () => Toast("Online matchmaking is coming soon"));
-            Button(t, "PRIVATE ROOM", "#", new Vector2(0.3f, 0.44f), new Vector2(0.7f, 0.56f), false, () => Toast("Private rooms are coming soon"));
+            Soon(Button(t, "QUICK MATCH", ">>", new Vector2(0.3f, 0.60f), new Vector2(0.7f, 0.72f), false, () => Toast("Online matchmaking is coming soon")));
+            Soon(Button(t, "PRIVATE ROOM", "#", new Vector2(0.3f, 0.44f), new Vector2(0.7f, 0.56f), false, () => Toast("Private rooms are coming soon")));
             var local = Button(t, "LOCAL CO-OP", "=", new Vector2(0.3f, 0.26f), new Vector2(0.7f, 0.40f), true, () => OnLocalCoop?.Invoke(Mode));
             var sub = Label(t, new Vector2(0.2f, 0.12f), new Vector2(0.8f, 0.2f), 32, TextAnchor.MiddleCenter);
-            sub.text = "Local co-op: two controllers, or share one keyboard (left half + right half).";
+            sub.text = "Local co-op: two controllers, or a controller + the keyboard. On your own? An AI buddy plays the other side.";
             firstOf[multi] = local;
         }
 
@@ -170,6 +178,8 @@ namespace CrashMates
                     OnBodyColour?.Invoke(colour);
                     Toast(name + " it is!");
                 });
+                var lab = b.GetComponentInChildren<Text>();
+                if (lab != null) { lab.rectTransform.anchorMin = new Vector2(0.04f, lab.rectTransform.anchorMin.y); lab.rectTransform.anchorMax = new Vector2(0.81f, lab.rectTransform.anchorMax.y); lab.alignment = TextAnchor.MiddleLeft; }
                 var sw = Box(b.transform, new Vector2(0.84f, 0.18f), new Vector2(0.96f, 0.82f), colour);
                 sw.raycastTarget = false;
                 if (first == null) first = b;
@@ -177,6 +187,58 @@ namespace CrashMates
             var note = Label(t, new Vector2(0.36f, 0.04f), new Vector2(0.98f, 0.12f), 30, TextAnchor.MiddleCenter);
             note.text = "Limbs stay blue (left) and orange (right) so each player always knows their side.";
             firstOf[custom] = first;
+        }
+
+        Text soundLabel, screenLabel;
+        Image toastBox;
+
+        void BuildSettings()
+        {
+            settings = Page("Settings");
+            var t = settings.transform;
+            Header(t, "SETTINGS");
+            NameChip(t);
+            AudioListener.volume = PlayerPrefs.GetInt("sound", 1) == 1 ? 1f : 0f;
+            var snd = Button(t, "SOUND", null, new Vector2(0.3f, 0.56f), new Vector2(0.7f, 0.70f), false, () =>
+            {
+                bool on = AudioListener.volume < 0.5f;
+                AudioListener.volume = on ? 1f : 0f;
+                PlayerPrefs.SetInt("sound", on ? 1 : 0);
+                PlayerPrefs.Save();
+                RefreshSettings();
+            });
+            soundLabel = snd.GetComponentInChildren<Text>();
+            var scr = Button(t, "FULL SCREEN", null, new Vector2(0.3f, 0.38f), new Vector2(0.7f, 0.52f), false, () =>
+            {
+                if (Screen.fullScreenMode == FullScreenMode.Windowed)
+                    Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                else
+                    Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+                Invoke(nameof(RefreshSettings), 0.2f);
+            });
+            screenLabel = scr.GetComponentInChildren<Text>();
+            var note = Label(t, new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.3f), 32, TextAnchor.MiddleCenter);
+            note.text = "Alt + Enter also switches full screen.";
+            firstOf[settings] = snd;
+            RefreshSettings();
+        }
+
+        void RefreshSettings()
+        {
+            if (soundLabel != null) soundLabel.text = AudioListener.volume > 0.5f ? "SOUND:  ON" : "SOUND:  OFF";
+            if (screenLabel != null) screenLabel.text = Screen.fullScreenMode == FullScreenMode.Windowed ? "WINDOW:  1280 x 720" : "FULL SCREEN:  ON";
+        }
+
+        /// <summary>Dims an online-only button and pins a SOON tag on it.</summary>
+        void Soon(Button b)
+        {
+            foreach (var tx in b.GetComponentsInChildren<Text>()) tx.color = new Color(1f, 1f, 1f, 0.55f);
+            var tag = Box(b.transform, new Vector2(0.80f, 0.62f), new Vector2(0.99f, 1.12f), Orange);
+            tag.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 6f);
+            var l = Label(tag.transform, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 30, TextAnchor.MiddleCenter);
+            l.text = "SOON";
+            l.fontStyle = Look.Style(FontStyle.BoldAndItalic);
+            l.color = Color.white;
         }
 
         // ---------------------------------------------------------------- navigation
@@ -216,7 +278,8 @@ namespace CrashMates
 
         void Show(GameObject screen, bool _)
         {
-            foreach (var s in new[] { main, modes, multi, custom }) s.SetActive(s == screen);
+            foreach (var s in new[] { main, modes, multi, custom, settings }) s.SetActive(s == screen);
+            if (screen == settings) RefreshSettings();
             current = screen;
             if (EventSystem.current != null && firstOf.TryGetValue(screen, out var first))
                 EventSystem.current.SetSelectedGameObject(first.gameObject);
@@ -225,12 +288,13 @@ namespace CrashMates
         void Toast(string text)
         {
             toast.text = text;
+            toastBox.gameObject.SetActive(true);
             toastUntil = Time.unscaledTime + 2f;
         }
 
         void Update()
         {
-            if (toastUntil > 0f && Time.unscaledTime > toastUntil) { toast.text = ""; toastUntil = 0f; }
+            if (toastUntil > 0f && Time.unscaledTime > toastUntil) { toast.text = ""; toastBox.gameObject.SetActive(false); toastUntil = 0f; }
             bool back = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
             foreach (var pad in Gamepad.all) back |= pad.buttonEast.wasPressedThisFrame;
             if (back) Back();
