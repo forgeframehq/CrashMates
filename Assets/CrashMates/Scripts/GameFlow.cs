@@ -101,6 +101,9 @@ namespace CrashMates
                 bool swap = Random.value < 0.5f;
                 leftSeat = swap ? seats[1] : seats[0];
                 rightSeat = swap ? seats[0] : seats[1];
+                // Colours belong to the SIDE, not the player: left limbs are always blue, right always orange.
+                leftSeat.color = Look.PlayerOne;
+                rightSeat.color = Look.PlayerTwo;
                 dummy.SetColors(leftSeat.color, rightSeat.color);
                 hud.SetSides(leftSeat.label, leftSeat.color, rightSeat.label, rightSeat.color);
                 hud.sides.text = "";

@@ -119,10 +119,11 @@ namespace CrashMates
                     if ((x + y) % 2 == 0)
                         Panel(flag.transform, new Vector2(x / 3f, y / 3f), new Vector2((x + 1) / 3f, (y + 1) / 3f)).color = Look.DummyDark;
             checkpoint = MakeText(rp, "Checkpoint", new Vector2(0.4f, 0.825f), new Vector2(0.6f, 0.865f), 30, TextAnchor.MiddleCenter);
-            sides = MakeText(rp, "Sides", new Vector2(0.24f, 0.78f), new Vector2(0.76f, 0.82f), 30, TextAnchor.MiddleCenter);
-            var hintBox = Panel(rp, new Vector2(0.12f, 0.12f), new Vector2(0.88f, 0.22f));
+            // Hints sit up top (never over the dummy) and fade after a few seconds.
+            var hintBox = Panel(rp, new Vector2(0.2f, 0.745f), new Vector2(0.8f, 0.815f));
             hintBox.color = PillColor;
-            hint = MakeText(hintBox.transform, "Hint", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 44, TextAnchor.MiddleCenter);
+            hint = MakeText(hintBox.transform, "Hint", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 36, TextAnchor.MiddleCenter);
+            sides = MakeText(rp, "Sides", new Vector2(0.25f, 0.68f), new Vector2(0.75f, 0.735f), 40, TextAnchor.MiddleCenter);
             help = MakeText(rp, "Help", new Vector2(0.02f, 0.01f), new Vector2(0.98f, 0.11f), 30, TextAnchor.MiddleCenter);
             help.color = new Color(1f, 1f, 1f, 0.85f);
 
@@ -315,10 +316,15 @@ namespace CrashMates
             marker.anchoredPosition = local;
         }
 
+        float hintShownAt;
+
         public void SetHint(string text)
         {
-            hint.text = text;
-            hint.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            text ??= "";
+            if (text != hint.text) { hint.text = text; hintShownAt = Time.time; }
+            bool show = text.Length > 0 && Time.time - hintShownAt < 6f;
+            var box = hint.transform.parent.gameObject;
+            if (box.activeSelf != show) box.SetActive(show);
         }
 
         public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);

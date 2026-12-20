@@ -24,15 +24,16 @@ namespace CrashMates
                 new Shot(Vector3.Lerp(a.offset, b.offset, t), Vector3.Lerp(a.look, b.look, t), Mathf.Lerp(a.fov, b.fov, t));
         }
 
-        public static readonly Shot Default = new Shot(new Vector3(0.9f, 2.6f, -5.8f), new Vector3(0f, 0.6f, 2.2f), 62f);
-        public static readonly Shot WallShot = new Shot(new Vector3(0.6f, 1.2f, -4.6f), new Vector3(0f, 1.7f, 1.0f), 64f);
-        public static readonly Shot SideShot = new Shot(new Vector3(6.4f, 1.6f, 0.4f), new Vector3(0f, 0.9f, 0.9f), 58f);
+        // Dummy about 35-40% of the screen height (Sudhi's brief).
+        public static readonly Shot Default = new Shot(new Vector3(0.7f, 2.1f, -4.5f), new Vector3(0f, 0.7f, 1.8f), 60f);
+        public static readonly Shot WallShot = new Shot(new Vector3(0.4f, 0.8f, -4.0f), new Vector3(0f, 2.0f, 1.2f), 64f);
+        public static readonly Shot SideShot = new Shot(new Vector3(5.6f, 1.4f, 0.6f), new Vector3(0f, 0.8f, 0.9f), 60f);
         public static readonly Shot Overhead = new Shot(new Vector3(0.5f, 5.6f, -4.0f), new Vector3(0f, 0f, 1.8f), 60f);
 
         /// <summary>Course zones (z ranges of the pelvis) and the shot used there. Matches Course.cs.</summary>
         static readonly (float from, float to, Shot shot)[] Zones =
         {
-            (23.6f, 26.4f, WallShot),
+            (22.5f, 26.3f, WallShot),
             (33.0f, 38.2f, SideShot),
             (45.6f, 56.2f, Overhead),
         };
@@ -86,7 +87,7 @@ namespace CrashMates
             focus = new Vector3(Mathf.Lerp(focus.x, t.x, k),
                                 Mathf.Lerp(focus.y, t.y, 1f - Mathf.Exp(-2.5f * Time.deltaTime)),
                                 Mathf.Lerp(focus.z, t.z, k));
-            shot = Shot.Lerp(shot, ShotAt(focus), 1f - Mathf.Exp(-2.2f * Time.deltaTime));
+            shot = Shot.Lerp(shot, ShotAt(focus), 1f - Mathf.Exp(-3f * Time.deltaTime));
             Apply(false);
         }
 

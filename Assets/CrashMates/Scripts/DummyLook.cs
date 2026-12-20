@@ -11,7 +11,7 @@ namespace CrashMates
     /// </summary>
     public class DummyLook : MonoBehaviour
     {
-        static readonly Color Yellow = new Color(1f, 0.80f, 0.12f);
+        static readonly Color Yellow = new Color(1f, 0.85f, 0.10f);
         static readonly Color Joint = new Color(0.07f, 0.07f, 0.08f);
         static readonly Color Sole = new Color(0.12f, 0.12f, 0.13f);
 

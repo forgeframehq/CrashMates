@@ -10,15 +10,15 @@ namespace CrashMates
     {
         public static readonly Color PlayerOne = new Color(0.10f, 0.78f, 0.95f);   // cyan-blue (Sudhi's mockups: P1 blue)
         public static readonly Color PlayerTwo = new Color(1.00f, 0.50f, 0.10f);   // orange
-        public static readonly Color DummyBody = new Color(0.96f, 0.84f, 0.25f);   // crash-test yellow
+        public static readonly Color DummyBody = new Color(1.00f, 0.84f, 0.12f);   // crash-test yellow
         public static readonly Color DummyDark = new Color(0.10f, 0.10f, 0.12f);
-        public static readonly Color Ground = new Color(0.80f, 0.76f, 0.72f);     // warm concrete
-        public static readonly Color GroundAlt = new Color(0.70f, 0.66f, 0.63f);
+        public static readonly Color Ground = new Color(0.88f, 0.88f, 0.86f);     // light concrete
+        public static readonly Color GroundAlt = new Color(0.78f, 0.79f, 0.78f);
         public static readonly Color Hazard = new Color(0.95f, 0.30f, 0.25f);
         public static readonly Color Metal = new Color(1.00f, 0.74f, 0.08f);      // construction yellow steel
         public static readonly Color Wood = new Color(0.86f, 0.55f, 0.28f);
         public static readonly Color Go = new Color(0.30f, 0.85f, 0.40f);
-        public static readonly Color Sky = new Color(0.98f, 0.70f, 0.62f);        // sunset haze (fog)
+        public static readonly Color Sky = new Color(0.80f, 0.88f, 0.98f);        // daylight haze (fog)
         public static readonly Color White = new Color(0.95f, 0.95f, 0.95f);
 
         static Material baseMaterial;
