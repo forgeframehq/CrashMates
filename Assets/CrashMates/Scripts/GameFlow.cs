@@ -90,6 +90,7 @@ namespace CrashMates
             dummy.Respawn(course.StartSpawn, Vector3.forward);
             dummy.controlsEnabled = false;
             rig.Snap();
+            hud.SetProgressMarks(ProgressMarks());
 
             if (seats.Count >= 2)
             {
@@ -98,7 +99,8 @@ namespace CrashMates
                 leftSeat = swap ? seats[1] : seats[0];
                 rightSeat = swap ? seats[0] : seats[1];
                 dummy.SetColors(leftSeat.color, rightSeat.color);
-                hud.sides.text = $"<color=#{Hud.Hex(leftSeat.color)}>{leftSeat.label}: LEFT</color>    <color=#{Hud.Hex(rightSeat.color)}>{rightSeat.label}: RIGHT</color>";
+                hud.SetSides(leftSeat.label, leftSeat.color, rightSeat.label, rightSeat.color);
+                hud.sides.text = "";
                 hud.sub.text = $"<color=#{Hud.Hex(leftSeat.color)}>{leftSeat.label} has the LEFT arm + leg</color>\n<color=#{Hud.Hex(rightSeat.color)}>{rightSeat.label} has the RIGHT arm + leg</color>";
                 hud.help.text = HelpDuo();
             }
@@ -106,6 +108,7 @@ namespace CrashMates
             {
                 leftSeat = rightSeat = seats[0];
                 dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
+                hud.SetSides("P1", Look.PlayerOne, "P1", Look.PlayerTwo);
                 hud.sides.text = "Solo: you have both sides";
                 hud.sub.text = "Solo run: you control both sides";
                 hud.help.text = HelpSolo(seats[0]);
@@ -251,7 +254,29 @@ namespace CrashMates
             hud.timer.text = FormatTime(raceTime);
             hud.checkpoint.text = checkpointIndex == 0 ? "Start" : course.checkpoints[checkpointIndex].name;
             hud.SetHint(course.HintAt(p.z));
+            hud.SetProgress(Progress(p.z), checkpointIndex);
             if (AnyBack()) EnterJoin();
+        }
+
+        float Progress(float z)
+        {
+            float start = course.StartSpawn.z;
+            return (z - start) / Mathf.Max(1f, course.finishZ - start);
+        }
+
+        float[] ProgressMarks()
+        {
+            var marks = new float[course.checkpoints.Count - 1];
+            for (int i = 1; i < course.checkpoints.Count; i++) marks[i - 1] = Progress(course.checkpoints[i].z);
+            return marks;
+        }
+
+        void LateUpdate()
+        {
+            if (hud == null || dummy == null || dummy.left == null) return;
+            bool show = state == State.Countdown || state == State.Race;
+            hud.ShowMarkers(show);
+            if (show) hud.PlaceMarkers(Camera.main, dummy.HandPos(dummy.left), dummy.HandPos(dummy.right));
         }
 
         void UpdateFinished()

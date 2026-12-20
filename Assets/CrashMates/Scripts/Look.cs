@@ -8,8 +8,8 @@ namespace CrashMates
     /// material so it works in any pipeline without guessing shader names.</summary>
     public static class Look
     {
-        public static readonly Color PlayerOne = new Color(1.00f, 0.55f, 0.12f);   // orange
-        public static readonly Color PlayerTwo = new Color(0.12f, 0.78f, 1.00f);   // cyan
+        public static readonly Color PlayerOne = new Color(0.10f, 0.78f, 0.95f);   // cyan-blue (Sudhi's mockups: P1 blue)
+        public static readonly Color PlayerTwo = new Color(1.00f, 0.50f, 0.10f);   // orange
         public static readonly Color DummyBody = new Color(0.96f, 0.84f, 0.25f);   // crash-test yellow
         public static readonly Color DummyDark = new Color(0.10f, 0.10f, 0.12f);
         public static readonly Color Ground = new Color(0.55f, 0.60f, 0.66f);
