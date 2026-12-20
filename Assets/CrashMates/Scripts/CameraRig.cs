@@ -30,7 +30,7 @@ namespace CrashMates
         public static readonly Shot SideShot = new Shot(new Vector3(3.4f, 1.2f, 0.2f), new Vector3(0f, 0.6f, 0.6f), 60f);
         /// <summary>Team lobby: close behind and a little below, dummy big in the middle of the screen.</summary>
         public static readonly Shot Lobby = new Shot(new Vector3(0.0f, 0.9f, -3.4f), new Vector3(0f, 0.35f, 0f), 52f);
-        public static readonly Shot Overhead = new Shot(new Vector3(0.3f, 3.6f, -2.8f), new Vector3(0f, 0.2f, 1.0f), 60f);
+        public static readonly Shot Overhead = new Shot(new Vector3(0.3f, 2.9f, -3.3f), new Vector3(0f, 0.4f, 1.4f), 60f);
 
 
         public Transform target;

@@ -131,7 +131,7 @@ namespace CrashMates
                 var g0 = GroupOf(b0);
                 // Where two segments blend (elbow, knee, hip, neck...) it's a joint: black, like the
                 // mockups' ball joints. Fingers and toes blend too but stay their limb's colour.
-                bool blend = w.weight0 < 0.62f && b1 != "" && b0 != b1 && !b0.Contains("finger") && !b0.Contains("toe")
+                bool blend = w.weight0 < 0.8f && b1 != "" && b0 != b1 && !b0.Contains("finger") && !b0.Contains("toe")
                              && !b0.Contains("Finger") && !b0.Contains("thumb") && !b0.Contains("Thumb");
                 vg[i] = blend ? Group.Joint : g0;
             }
