@@ -130,7 +130,49 @@ namespace CrashMates
             // Hand tags live on the full canvas (not the safe area) so they follow the hands exactly.
             markerL = Marker("TagL", out markerLText);
             markerR = Marker("TagR", out markerRText);
+
+            // How to Play card (right side, clear of the dummy) and the pause screen.
+            tutorialPanel = Group("Tutorial");
+            var tb = Panel(tutorialPanel.transform, new Vector2(0.64f, 0.3f), new Vector2(0.985f, 0.82f));
+            tb.color = new Color(0.05f, 0.08f, 0.18f, 0.9f);
+            tb.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.80f, 0.10f);
+            tutTitle = MakeText(tb.transform, "TutTitle", new Vector2(0.05f, 0.83f), new Vector2(0.95f, 0.97f), 44, TextAnchor.MiddleLeft);
+            tutTitle.color = new Color(1f, 0.80f, 0.10f);
+            // Key caps: the actual keys / buttons for this step, drawn as buttons.
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = 0.05f + i * 0.31f;
+                var cap = KeyCap(tb.transform, new Vector2(x0, 0.66f), new Vector2(x0 + 0.29f, 0.81f), out var capText);
+                var capLabel = MakeText(tb.transform, "CapLabel", new Vector2(x0, 0.58f), new Vector2(x0 + 0.29f, 0.66f), 24, TextAnchor.MiddleCenter);
+                tutCaps[i] = (cap, capText, capLabel);
+            }
+            tutBody = MakeText(tb.transform, "TutBody", new Vector2(0.05f, 0.2f), new Vector2(0.95f, 0.56f), 34, TextAnchor.UpperLeft);
+            tutFoot = MakeText(tb.transform, "TutFoot", new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.2f), 30, TextAnchor.MiddleLeft);
+            tutorialPanel.SetActive(false);
+
+            pausePanel = Group("Pause");
+            var dim = Panel(pausePanel.transform, Vector2.zero, Vector2.one);
+            dim.color = new Color(0.02f, 0.03f, 0.08f, 0.78f);
+            var pt = MakeText(pausePanel.transform, "PauseTitle", new Vector2(0.1f, 0.82f), new Vector2(0.9f, 0.94f), 80, TextAnchor.MiddleCenter);
+            pt.text = "PAUSED";
+            ControlsColumn(pausePanel.transform, new Vector2(0.06f, 0.28f), new Vector2(0.48f, 0.8f), "XBOX CONTROLLER", Keymap.Pad);
+            ControlsColumn(pausePanel.transform, new Vector2(0.52f, 0.28f), new Vector2(0.94f, 0.8f), "KEYBOARD", Keymap.Keyboard);
+            pauseControls = MakeText(pausePanel.transform, "Controls", new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.27f), 28, TextAnchor.MiddleCenter);
+            var resume = Panel(pausePanel.transform, new Vector2(0.27f, 0.08f), new Vector2(0.49f, 0.18f));
+            resume.color = new Color(1f, 0.80f, 0.10f);
+            var rt = MakeText(resume.transform, "Resume", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 40, TextAnchor.MiddleCenter);
+            rt.text = "RESUME  (A / Enter)";
+            rt.color = new Color(0.05f, 0.07f, 0.15f);
+            rt.GetComponent<Outline>().enabled = false;
+            Clickable(resume, () => ResumeClicked = true);
+            var quit = Panel(pausePanel.transform, new Vector2(0.51f, 0.08f), new Vector2(0.73f, 0.18f));
+            quit.color = PillColor;
+            var qt = MakeText(quit.transform, "Quit", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 40, TextAnchor.MiddleCenter);
+            qt.text = "QUIT RACE  (B / Esc)";
+            Clickable(quit, () => QuitClicked = true);
+            pausePanel.SetActive(false);
             ShowMarkers(false);
+            timing = new TimingHud(safe, font);
 
             ShowJoin(true);
         }
@@ -146,7 +188,72 @@ namespace CrashMates
 
         /// <summary>Lobby buttons the mouse can click too (START GAME, SWAP SIDES); GameFlow reads
         /// and clears these flags.</summary>
-        public bool StartClicked, SwapClicked;
+        public bool StartClicked, SwapClicked, ResumeClicked, QuitClicked;
+        public TimingHud timing;
+        GameObject tutorialPanel, pausePanel;
+        Text tutTitle, tutBody, tutFoot, pauseControls;
+
+        readonly (Image cap, Text key, Text label)[] tutCaps = new (Image, Text, Text)[3];
+
+        /// <summary>How to Play card; null title hides it. caps = up to 3 "KEY|what it does" pairs
+        /// drawn as key buttons.</summary>
+        public void ShowTutorial(string title, string body, string foot, params string[] caps)
+        {
+            bool on = !string.IsNullOrEmpty(title);
+            if (tutorialPanel.activeSelf != on) tutorialPanel.SetActive(on);
+            if (!on) return;
+            tutTitle.text = title; tutBody.text = body; tutFoot.text = foot;
+            for (int i = 0; i < tutCaps.Length; i++)
+            {
+                bool has = caps != null && i < caps.Length && !string.IsNullOrEmpty(caps[i]);
+                tutCaps[i].cap.gameObject.SetActive(has);
+                tutCaps[i].label.gameObject.SetActive(has);
+                if (!has) continue;
+                var parts = caps[i].Split('|');
+                tutCaps[i].key.text = parts[0];
+                tutCaps[i].label.text = parts.Length > 1 ? parts[1] : "";
+            }
+        }
+
+        /// <summary>A light key-cap button with dark text (keyboard key or pad button).</summary>
+        Image KeyCap(Transform parent, Vector2 min, Vector2 max, out Text text)
+        {
+            var cap = Panel(parent, min, max);
+            cap.color = new Color(0.93f, 0.94f, 0.97f);
+            var sh = cap.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.6f);
+            sh.effectDistance = new Vector2(0f, -5f);
+            text = MakeText(cap.transform, "Key", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 34, TextAnchor.MiddleCenter);
+            text.color = new Color(0.06f, 0.08f, 0.16f);
+            text.GetComponent<Outline>().enabled = false;
+            return cap;
+        }
+
+        /// <summary>One column of the fixed control set: key caps on the left, what they do on the right.</summary>
+        void ControlsColumn(Transform parent, Vector2 min, Vector2 max, string heading, (string key, string what)[] rows)
+        {
+            var col = Panel(parent, min, max);
+            col.color = new Color(0.06f, 0.09f, 0.16f, 0.85f);
+            var h = MakeText(col.transform, "Heading", new Vector2(0.04f, 0.88f), new Vector2(0.96f, 0.99f), 38, TextAnchor.MiddleLeft);
+            h.text = heading;
+            h.color = new Color(1f, 0.80f, 0.10f);
+            float rowH = 0.86f / rows.Length;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float top = 0.86f - i * rowH, bottom = top - rowH;
+                KeyCap(col.transform, new Vector2(0.03f, bottom + rowH * 0.12f), new Vector2(0.33f, top - rowH * 0.12f), out var k);
+                k.text = rows[i].key;
+                var w = MakeText(col.transform, "What", new Vector2(0.37f, bottom), new Vector2(0.98f, top), 28, TextAnchor.MiddleLeft);
+                w.text = rows[i].what;
+            }
+        }
+
+        public void ShowPause(bool on, string controls)
+        {
+            pausePanel.SetActive(on);
+            if (on) pauseControls.text = controls;
+            pausePanel.transform.SetAsLastSibling();
+        }
 
         static void Clickable(Image img, System.Action onClick)
         {
@@ -220,6 +327,7 @@ namespace CrashMates
         {
             joinPanel.SetActive(false);
             racePanel.SetActive(false);
+            if (tutorialPanel != null) tutorialPanel.SetActive(false);
             center.text = sub.text = "";
             ShowMarkers(false);
         }

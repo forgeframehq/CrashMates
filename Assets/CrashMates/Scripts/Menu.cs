@@ -20,6 +20,8 @@ namespace CrashMates
     public class Menu : MonoBehaviour
     {
         public Action<GameMode> OnLocalCoop;
+        /// <summary>Main menu "HOW TO PLAY": a guided first race.</summary>
+        public Action OnTutorial;
         public Action<Color> OnBodyColour;
         public GameMode Mode { get; private set; } = GameMode.Adventure;
 
@@ -107,6 +109,7 @@ namespace CrashMates
             var play = Button(t, "PLAY", ">", new Vector2(0.03f, 0.46f), new Vector2(0.36f, 0.57f), true, () => Go(modes));
             Button(t, "JOIN WITH CODE", "+", new Vector2(0.03f, 0.32f), new Vector2(0.35f, 0.42f), false, () => Toast("Online play is coming soon"));
             Button(t, "CUSTOMISE", "*", new Vector2(0.03f, 0.18f), new Vector2(0.35f, 0.28f), false, () => Go(custom));
+            Button(t, "HOW TO PLAY", "?", new Vector2(0.03f, 0.04f), new Vector2(0.35f, 0.14f), false, () => OnTutorial?.Invoke());
             NameChip(t);
             Button(t, "", "*", new Vector2(0.935f, 0.89f), new Vector2(0.985f, 0.975f), false, () => Toast("Settings are coming soon"));
             firstOf[main] = play;
@@ -324,15 +327,17 @@ namespace CrashMates
             img.raycastTarget = true;
             var b = img.gameObject.AddComponent<Button>();
             var cb = b.colors;
-            cb.normalColor = primary ? Yellow : Navy;
-            cb.highlightedColor = primary ? new Color(1f, 0.9f, 0.4f) : Yellow;
-            cb.selectedColor = primary ? new Color(1f, 0.9f, 0.4f) : Yellow;
+            // Exactly one yellow button: the selected one. The mouse selects what it hovers, so
+            // hover and keyboard/pad selection never light up two buttons at once.
+            cb.normalColor = Navy;
+            cb.highlightedColor = Navy;
+            cb.selectedColor = Yellow;
             cb.pressedColor = new Color(1f, 0.7f, 0.05f);
             cb.colorMultiplier = 1f;
             cb.fadeDuration = 0.06f;
             b.colors = cb;
             b.onClick.AddListener(() => onClick());
-            img.gameObject.AddComponent<Outline>().effectColor = primary ? new Color(1f, 0.95f, 0.6f) : Cyan;
+            img.gameObject.AddComponent<Outline>().effectColor = Cyan;
             Text label = null;
             if (string.IsNullOrEmpty(text) && !string.IsNullOrEmpty(icon))
             {
@@ -346,14 +351,12 @@ namespace CrashMates
                 {
                     var ic = Label(img.transform, new Vector2(0.03f, 0.1f), new Vector2(0.17f, 0.9f), 60, TextAnchor.MiddleCenter);
                     ic.text = icon;
-                    ic.color = primary ? Ink : Color.white;
-                    ic.GetComponent<Outline>().enabled = false;
+                    ic.color = Color.white;
                 }
                 label = Label(img.transform, new Vector2(hasIcon ? 0.2f : 0.05f, 0.08f), new Vector2(0.95f, 0.92f), 60, hasIcon ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
                 label.text = text;
                 label.fontStyle = Look.Style(FontStyle.BoldAndItalic);
-                label.color = primary ? Ink : Color.white;
-                if (primary) label.GetComponent<Outline>().enabled = false;
+                label.color = Color.white;
             }
             var tint = img.gameObject.AddComponent<SelectTint>();
             tint.primary = primary;
@@ -411,19 +414,25 @@ namespace CrashMates
             bool selected, hovered;
             void Apply()
             {
-                bool on = selected || hovered;
+                bool on = selected;
                 foreach (var t in GetComponentsInChildren<Text>())
                 {
                     if (t.transform.parent != transform) continue;
-                    t.color = (primary || on) ? Ink : Color.white;
+                    t.color = on ? Ink : Color.white;
                     var o = t.GetComponent<Outline>();
-                    if (o != null) o.enabled = !(primary || on);
+                    if (o != null) o.enabled = !on;
                 }
                 transform.localScale = on ? Vector3.one * 1.03f : Vector3.one;
             }
             public void OnSelect(BaseEventData e) { selected = true; Apply(); }
             public void OnDeselect(BaseEventData e) { selected = false; Apply(); }
-            public void OnPointerEnter(PointerEventData e) { hovered = true; Apply(); }
+            public void OnPointerEnter(PointerEventData e)
+            {
+                hovered = true;
+                if (EventSystem.current != null && GetComponent<Selectable>() != null) EventSystem.current.SetSelectedGameObject(gameObject);
+                Apply();
+            }
+            void Start() => Apply();
             public void OnPointerExit(PointerEventData e) { hovered = false; Apply(); }
         }
 
