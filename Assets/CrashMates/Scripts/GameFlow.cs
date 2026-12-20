@@ -30,6 +30,12 @@ namespace CrashMates
         Menu menu;
         GameMode mode = GameMode.Adventure;
         bool swapped;                    // lobby: P2 takes the left side
+        /// <summary>One player: an AI buddy drives the other half (Y toggles; off = solo both sides).</summary>
+        bool buddyOn = true;
+        Buddy buddy;
+        readonly Seat buddySeat = new Seat { kind = DeviceKind.Gamepad, pad = null, label = "AI" };
+        bool WithBuddy => seats.Count == 1 && buddyOn;
+        bool Duo => seats.Count >= 2 || WithBuddy;
         bool chaosFresh;                 // the current Chaos course hasn't been raced yet
         string courseLabel = "Seaside Sprint";
         Seat leftSeat, rightSeat;        // who drives which side this round (duo)
@@ -178,7 +184,7 @@ namespace CrashMates
             rig.Override = null;
             rig.Snap();
             hud.SetHelp("");   // the control line shows again, fresh, when the race starts
-            if (seats.Count >= 2)
+            if (Duo)
             {
                 AssignSides();   // sides as chosen in the lobby (Swap Sides)
                 dummy.SetColors(leftSeat.color, rightSeat.color);
@@ -286,7 +292,16 @@ namespace CrashMates
             bool swapPressed = kbd != null && kbd.tabKey.wasPressedThisFrame;
             foreach (var s in seats) swapPressed |= s.kind == DeviceKind.Gamepad && s.pad != null && s.pad.buttonWest.wasPressedThisFrame;
             swapPressed |= clickSwap;
-            if (swapPressed && seats.Count >= 2) { swapped = !swapped; RefreshSlots(); }
+            if (swapPressed && Duo) { swapped = !swapped; RefreshSlots(); }
+
+            // One player: Y (or the Y key) switches between an AI buddy and playing both sides.
+            if (seats.Count == 1)
+            {
+                var one = seats[0];
+                bool toggle = one.kind == DeviceKind.Gamepad ? one.pad != null && one.pad.buttonNorth.wasPressedThisFrame
+                                                             : kbd != null && kbd.yKey.wasPressedThisFrame;
+                if (toggle) { buddyOn = !buddyOn; if (!buddyOn) swapped = false; RefreshSlots(); }
+            }
 
             // Chaos: LB / RB (or [ and ]) rolls a new random course.
             int dir = 0;
@@ -302,8 +317,7 @@ namespace CrashMates
                 AssignSides();
                 dummy.controlsEnabled = true;
                 SideInput l, r;
-                if (seats.Count >= 2) { l = leftSeat.ReadSide(); r = rightSeat.ReadSide(); }
-                else seats[0].ReadSolo(out l, out r);
+                ReadSides(out l, out r);
                 l.jump = r.jump = false;
                 l.respawn = r.respawn = false;
                 dummy.SetInput(l, r);
@@ -326,6 +340,14 @@ namespace CrashMates
                 leftSeat.color = Look.PlayerOne;
                 rightSeat.color = Look.PlayerTwo;
             }
+            else if (WithBuddy)
+            {
+                leftSeat = swapped ? buddySeat : seats[0];
+                rightSeat = swapped ? seats[0] : buddySeat;
+                seats[0].label = "P1";
+                leftSeat.color = Look.PlayerOne;
+                rightSeat.color = Look.PlayerTwo;
+            }
             else if (seats.Count == 1) leftSeat = rightSeat = seats[0];
         }
 
@@ -344,7 +366,7 @@ namespace CrashMates
                 seats[i].label = "P" + (i + 1);
                 seats[i].color = i == 0 ? Look.PlayerOne : Look.PlayerTwo;
             }
-            if (seats.Count < 2) swapped = false;
+            if (!Duo) swapped = false;
         }
 
         void RefreshSlots()
@@ -355,10 +377,16 @@ namespace CrashMates
                 hud.SetCard(0, leftSeat.label, leftSeat.DeviceName, Look.PlayerOne);
                 hud.SetCard(1, rightSeat.label, rightSeat.DeviceName, Look.PlayerTwo);
             }
+            else if (WithBuddy)
+            {
+                string yKey = seats[0].kind == DeviceKind.Gamepad ? "Y" : "Y key";
+                hud.SetCard(swapped ? 1 : 0, "P1", seats[0].DeviceName, swapped ? Look.PlayerTwo : Look.PlayerOne);
+                hud.SetCard(swapped ? 0 : 1, "AI", $"AI buddy follows your rhythm  ({yKey}: play both sides)", swapped ? Look.PlayerOne : Look.PlayerTwo);
+            }
             else if (seats.Count == 1)
             {
                 hud.SetCard(0, seats[0].label, seats[0].DeviceName + " (solo: both sides)", Look.PlayerOne);
-                hud.SetCard(1, null, null, Look.PlayerTwo);
+                hud.SetCard(1, "AI?", seats[0].kind == DeviceKind.Gamepad ? "Press Y for an AI buddy" : "Press the Y key for an AI buddy", Look.PlayerTwo);
             }
             else
             {
@@ -366,7 +394,7 @@ namespace CrashMates
                 hud.SetCard(1, null, null, Look.PlayerTwo);
             }
             dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
-            string start = seats.Count == 0 ? "JOIN TO START" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
+            string start = seats.Count == 0 ? "JOIN TO START" : WithBuddy ? "START WITH AI  (A)" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
             hud.SetLobby(ModeName(mode), courseLabel + (mode == GameMode.Chaos ? "   (LB / RB: reroll)" : ""), start);
             hud.sub.text = "";
         }
@@ -450,19 +478,32 @@ namespace CrashMates
 
         void PushInput()
         {
-            SideInput l, r;
-            if (seats.Count >= 2)
-            {
-                l = leftSeat.ReadSide();
-                r = rightSeat.ReadSide();
-            }
-            else seats[0].ReadSolo(out l, out r);
+            ReadSides(out SideInput l, out SideInput r);
 
             if (state == State.Race && (l.respawn || r.respawn)) RespawnAtCheckpoint();
             dummy.inputForward = Vector3.forward;
             dummy.inputRight = Vector3.right;
             dummy.SetInput(l, r);
         }
+
+        /// <summary>This frame's input for both halves: two players, one player + AI buddy, or
+        /// one player driving both sides.</summary>
+        void ReadSides(out SideInput l, out SideInput r)
+        {
+            if (seats.Count >= 2) { l = leftSeat.ReadSide(); r = rightSeat.ReadSide(); return; }
+            if (WithBuddy)
+            {
+                bool aiLeft = swapped;
+                if (buddy == null || buddyLeft != aiLeft) { buddy?.Dispose(); buddy = new Buddy(dummy, aiLeft); buddyLeft = aiLeft; }
+                var human = seats[0].ReadSide();
+                var ai = buddy.Drive(human, course);
+                if (aiLeft) { l = ai; r = human; } else { l = human; r = ai; }
+                hud.SetMarkerText(aiLeft, buddy.Cue ?? "AI");
+                return;
+            }
+            seats[0].ReadSolo(out l, out r);
+        }
+        bool buddyLeft;
 
         void RespawnAtCheckpoint()
         {
@@ -520,7 +561,7 @@ namespace CrashMates
                     foreach (var s in seats) s.Rumble(0.5f, 0.3f, 0.15f);
                     break;
                 case "HOP":
-                    if (seats.Count >= 2) Flash("Jump TOGETHER!");
+                    if (Duo) Flash("Jump TOGETHER!");
                     SeatFor(hopped)?.Rumble(0.3f, 0.2f, 0.1f);
                     break;
             }

@@ -317,6 +317,16 @@ namespace CrashMates
             barFill.color = leftColor;
         }
 
+        /// <summary>Text on one hand tag (the AI buddy's cues: "JUMP!", "YOUR STEP!").</summary>
+        public void SetMarkerText(bool left, string text)
+        {
+            var t = left ? markerLText : markerRText;
+            if (t.text == text) return;
+            t.text = text;
+            var rt = (left ? markerL : markerR);
+            rt.sizeDelta = new Vector2(Mathf.Max(78f, 26f * text.Length + 24f), 50f);
+        }
+
         static void Tint(RectTransform marker, Color c)
         {
             marker.GetComponent<Image>().color = c;
