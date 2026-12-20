@@ -12,6 +12,52 @@ namespace CrashMates
         public bool jump;        // pressed this frame; both sides together = big jump
         public bool respawn;     // pressed this frame
         public bool recover;     // pressed this frame: help the body back up (B)
+        public bool step;        // timing controls: STEP pressed this frame (A / Space)
+        public Vector2 steer;    // timing controls: which way to step (left stick / A,D); zero = straight on
+    }
+
+    /// <summary>
+    /// The ONE fixed control set (Sudhi: "a fixed set of controls, not changeable") for the Xbox
+    /// pad and for the keyboard. The tutorial, the pause card and the help line all read these
+    /// rows, so they always say the same thing.
+    /// </summary>
+    public static class Keymap
+    {
+        /// <summary>Timing controls (Sudhi's FIFA-power-bar idea): press STEP when your slider is in
+        /// the gap. Off = the older direct-stick walking (the test bot still uses that).</summary>
+        public static bool Timing = true;
+
+        public static readonly (string key, string what)[] Pad =
+        {
+            ("A", "STEP: press when your slider is in the gap"),
+            ("LEFT STICK", "steer the step"),
+            ("RIGHT STICK", "your arm"),
+            ("RT", "grab (hold)"),
+            ("X", "jump: together!"),
+            ("B", "get up"),
+            ("Y", "back to the last flag"),
+            ("START", "pause"),
+        };
+
+        public static readonly (string key, string what)[] Keyboard =
+        {
+            ("SPACE", "STEP: press when your slider is in the gap"),
+            ("A  D", "steer the step"),
+            ("W  S", "arm up / pull down"),
+            ("SHIFT", "grab (hold)"),
+            ("E", "jump: together!"),
+            ("Q", "get up"),
+            ("R", "back to the last flag"),
+            ("ESC", "pause"),
+        };
+
+        public static string Step(bool pad) => pad ? "A" : "SPACE";
+        public static string Jump(bool pad) => pad ? "X" : "E";
+        public static string Grab(bool pad) => pad ? "RT" : "SHIFT";
+        public static string Arm(bool pad) => pad ? "RIGHT STICK" : "W / S";
+        public static string GetUp(bool pad) => pad ? "B" : "Q";
+        public static string Respawn(bool pad) => pad ? "Y" : "R";
+        public static string Pause(bool pad) => pad ? "START" : "ESC";
     }
 
     public enum DeviceKind { Gamepad, KeyboardLeft, KeyboardRight }
@@ -28,8 +74,8 @@ namespace CrashMates
 
         public string DeviceName => kind switch
         {
-            DeviceKind.KeyboardLeft => "Keyboard (left half)",
-            DeviceKind.KeyboardRight => "Keyboard (right half)",
+            DeviceKind.KeyboardLeft => "Keyboard",
+            DeviceKind.KeyboardRight => "Keyboard",
             _ => pad != null ? pad.displayName : "Controller",
         };
 
@@ -42,8 +88,8 @@ namespace CrashMates
             var kb = Keyboard.current;
             switch (kind)
             {
-                case DeviceKind.KeyboardLeft: return kb != null && kb.spaceKey.wasPressedThisFrame;
-                case DeviceKind.KeyboardRight: return kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+                case DeviceKind.KeyboardLeft:
+                case DeviceKind.KeyboardRight: return kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
                 default: return pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame);
             }
         }
@@ -89,31 +135,34 @@ namespace CrashMates
             switch (kind)
             {
                 case DeviceKind.KeyboardLeft:
-                    if (kb == null) break;
-                    s.leg = Keys(kb.wKey, kb.sKey, kb.aKey, kb.dKey);
-                    s.arm = Keys(kb.tKey, kb.gKey, kb.fKey, kb.hKey);
-                    s.grab = kb.leftShiftKey.isPressed || kb.eKey.isPressed;
-                    s.jump = kb.spaceKey.wasPressedThisFrame;
-                    s.respawn = kb.zKey.wasPressedThisFrame;
-                    s.recover = kb.qKey.wasPressedThisFrame;
-                    break;
                 case DeviceKind.KeyboardRight:
                     if (kb == null) break;
-                    s.leg = Keys(kb.upArrowKey, kb.downArrowKey, kb.leftArrowKey, kb.rightArrowKey);
-                    s.arm = Keys(kb.iKey, kb.kKey, kb.jKey, kb.lKey) + Keys(kb.numpad8Key, kb.numpad5Key, kb.numpad4Key, kb.numpad6Key);
-                    s.arm = Vector2.ClampMagnitude(s.arm, 1f);
-                    s.grab = kb.rightShiftKey.isPressed || kb.slashKey.isPressed;
-                    s.jump = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
-                    s.respawn = kb.backspaceKey.wasPressedThisFrame;
-                    s.recover = kb.rightCtrlKey.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame;
+                    // The one keyboard set: SPACE step, A/D steer, W/S arm, SHIFT grab, E jump, Q get up, R respawn.
+                    s.steer = new Vector2((kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f), 0f);
+                    s.arm = new Vector2(0f, (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f));
+                    s.grab = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                    s.step = kb.spaceKey.wasPressedThisFrame;
+                    s.jump = kb.eKey.wasPressedThisFrame;
+                    s.recover = kb.qKey.wasPressedThisFrame;
+                    s.respawn = kb.rKey.wasPressedThisFrame;
+                    // Older direct walking (timing off): arrow keys swing the leg, Space jumps.
+                    if (!Keymap.Timing)
+                    {
+                        s.leg = Keys(kb.upArrowKey, kb.downArrowKey, kb.leftArrowKey, kb.rightArrowKey);
+                        s.jump |= kb.spaceKey.wasPressedThisFrame;
+                    }
+                    else s.leg = s.steer;   // only used to swing the legs while hanging
                     break;
                 default:
                     if (pad == null) break;
                     s.leg = Dead(pad.leftStick.ReadValue());
+                    s.steer = s.leg;
                     s.arm = Dead(pad.rightStick.ReadValue());
                     s.grab = pad.rightTrigger.ReadValue() > 0.35f || pad.rightShoulder.isPressed
                           || pad.leftTrigger.ReadValue() > 0.35f || pad.leftShoulder.isPressed;
-                    s.jump = pad.buttonSouth.wasPressedThisFrame;
+                    s.step = pad.buttonSouth.wasPressedThisFrame;
+                    // Timing: A steps, X jumps. Timing off (test bot): A jumps as before.
+                    s.jump = pad.buttonWest.wasPressedThisFrame || (!Keymap.Timing && pad.buttonSouth.wasPressedThisFrame);
                     s.respawn = pad.buttonNorth.wasPressedThisFrame;
                     s.recover = pad.buttonEast.wasPressedThisFrame;
                     break;
@@ -128,27 +177,43 @@ namespace CrashMates
             left = new SideInput();
             right = new SideInput();
             var kb = Keyboard.current;
-            bool jump = false, respawn = false, recover = false;
+            bool jump = false, respawn = false, recover = false, step = false;
             switch (kind)
             {
                 case DeviceKind.KeyboardLeft:
                 case DeviceKind.KeyboardRight:
                     if (kb == null) break;
-                    left.leg = Keys(kb.wKey, kb.sKey, kb.aKey, kb.dKey);
-                    right.leg = Keys(kb.upArrowKey, kb.downArrowKey, kb.leftArrowKey, kb.rightArrowKey);
-                    left.grab = kb.leftShiftKey.isPressed || kb.eKey.isPressed;
-                    right.grab = kb.rightShiftKey.isPressed || kb.slashKey.isPressed;
-                    jump = kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame;
-                    respawn = kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame;
-                    recover = kb.qKey.wasPressedThisFrame || kb.rightCtrlKey.wasPressedThisFrame;
+                    if (Keymap.Timing)
+                    {
+                        // Same keys as always; SPACE steps whichever leg's turn it is, SHIFT grabs with both hands.
+                        left.steer = right.steer = new Vector2((kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f), 0f);
+                        left.leg = right.leg = left.steer;
+                        left.grab = right.grab = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                        step = kb.spaceKey.wasPressedThisFrame;
+                        jump = kb.eKey.wasPressedThisFrame;
+                        if (left.grab && kb.sKey.isPressed) { left.leg = right.leg = new Vector2(0f, -1f); }
+                    }
+                    else
+                    {
+                        left.leg = Keys(kb.wKey, kb.sKey, kb.aKey, kb.dKey);
+                        right.leg = Keys(kb.upArrowKey, kb.downArrowKey, kb.leftArrowKey, kb.rightArrowKey);
+                        left.grab = kb.leftShiftKey.isPressed;
+                        right.grab = kb.rightShiftKey.isPressed;
+                        jump = kb.spaceKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame;
+                    }
+                    respawn = kb.rKey.wasPressedThisFrame;
+                    recover = kb.qKey.wasPressedThisFrame;
                     break;
                 default:
                     if (pad == null) break;
                     left.leg = Dead(pad.leftStick.ReadValue());
-                    right.leg = Dead(pad.rightStick.ReadValue());
+                    right.leg = Keymap.Timing ? left.leg : Dead(pad.rightStick.ReadValue());
+                    left.steer = right.steer = left.leg;
                     left.grab = pad.leftTrigger.ReadValue() > 0.35f || pad.leftShoulder.isPressed;
                     right.grab = pad.rightTrigger.ReadValue() > 0.35f || pad.rightShoulder.isPressed;
-                    jump = pad.buttonSouth.wasPressedThisFrame;
+                    if (Keymap.Timing && (left.grab || right.grab)) left.grab = right.grab = true;
+                    step = pad.buttonSouth.wasPressedThisFrame;
+                    jump = pad.buttonWest.wasPressedThisFrame || (!Keymap.Timing && pad.buttonSouth.wasPressedThisFrame);
                     respawn = pad.buttonNorth.wasPressedThisFrame;
                     recover = pad.buttonEast.wasPressedThisFrame;
                     break;
@@ -156,6 +221,7 @@ namespace CrashMates
             SoloArm(ref left);
             SoloArm(ref right);
             left.jump = right.jump = jump;
+            left.step = step;   // Timing hands a solo STEP to whichever leg's turn it is
             left.respawn = respawn;
             left.recover = recover;
         }

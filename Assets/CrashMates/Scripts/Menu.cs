@@ -20,6 +20,8 @@ namespace CrashMates
     public class Menu : MonoBehaviour
     {
         public Action<GameMode> OnLocalCoop;
+        /// <summary>Main menu "HOW TO PLAY": a guided first race.</summary>
+        public Action OnTutorial;
         public Action<Color> OnBodyColour;
         public GameMode Mode { get; private set; } = GameMode.Adventure;
 
@@ -107,6 +109,7 @@ namespace CrashMates
             var play = Button(t, "PLAY", ">", new Vector2(0.03f, 0.46f), new Vector2(0.36f, 0.57f), true, () => Go(modes));
             Button(t, "JOIN WITH CODE", "+", new Vector2(0.03f, 0.32f), new Vector2(0.35f, 0.42f), false, () => Toast("Online play is coming soon"));
             Button(t, "CUSTOMISE", "*", new Vector2(0.03f, 0.18f), new Vector2(0.35f, 0.28f), false, () => Go(custom));
+            Button(t, "HOW TO PLAY", "?", new Vector2(0.03f, 0.04f), new Vector2(0.35f, 0.14f), false, () => OnTutorial?.Invoke());
             NameChip(t);
             Button(t, "", "*", new Vector2(0.935f, 0.89f), new Vector2(0.985f, 0.975f), false, () => Toast("Settings are coming soon"));
             firstOf[main] = play;

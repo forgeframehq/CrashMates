@@ -53,7 +53,7 @@ namespace CrashMates
                 Vector3 dir = s.pendingDir.sqrMagnitude > 0.01f ? s.pendingDir : d.facing;
                 stepDir = new Vector2(dir.x, dir.z).normalized * Random.Range(0.85f, 1f);
             }
-            else if (s == me) Say("YOUR STEP!", 0.6f);
+            else if (s == me && !Keymap.Timing) Say("YOUR STEP!", 0.6f);
         }
 
         public SideInput Drive(SideInput h, Course course)
@@ -61,11 +61,11 @@ namespace CrashMates
             float now = Time.time;
             var o = new SideInput();
 
-            // Leg: one swing a beat after the human's step.
-            if (stepAt > 0f && now >= stepAt && now < stepEnd) o.leg = stepDir;
+            // Leg: one swing a beat after the human's step (timing controls press for the AI instead).
+            if (!Keymap.Timing && stepAt > 0f && now >= stepAt && now < stepEnd) o.leg = stepDir;
 
             // Jump: join the human's jump.
-            if (h.jump)
+            if (h.jump && !Keymap.Timing)
             {
                 bool clean = Random.value < skill;
                 jumpAt = now + (clean ? Random.Range(0.03f, 0.11f) : Random.Range(0.17f, 0.32f));
