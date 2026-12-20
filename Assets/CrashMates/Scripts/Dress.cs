@@ -14,6 +14,7 @@ namespace CrashMates
         {
             var stripes = Textures.Mat("stripes", Textures.Stripes(), Vector2.one, 0.35f, false);
             var root = new GameObject("Dressing").transform;
+            root.SetParent(course, false);   // goes away with the course when a new one is built
             foreach (var box in course.GetComponentsInChildren<BoxCollider>())
             {
                 if (box.attachedRigidbody != null || box.isTrigger) continue;
@@ -25,7 +26,7 @@ namespace CrashMates
                 // Striped edges along both sides of the deck.
                 foreach (float s in new[] { -1f, 1f })
                 {
-                    var edge = Strip(root, new Vector3(b.center.x + s * (b.extents.x - 0.11f), top + 0.012f, b.center.z), new Vector3(0.22f, 0.02f, len), stripes);
+                    var edge = Strip(root, new Vector3(b.center.x + s * (b.extents.x - 0.18f), top + 0.012f, b.center.z), new Vector3(0.36f, 0.02f, len), stripes);
                     edge.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(1f, len / 0.45f), 0.35f, false);
                 }
                 // Striped band across the front face (the side you run up to).
@@ -51,10 +52,11 @@ namespace CrashMates
                 }
 
                 // Chevrons down the middle of longer decks.
-                if (len >= 3f)
+                if (len >= 1.4f)
                 {
                     var chev = Textures.Mat("chevron", Textures.Chevron(), Vector2.one, 0.3f, true);
-                    int n = Mathf.Max(1, Mathf.FloorToInt((len - 1f) / 3f));
+                    int n = Mathf.Max(1, Mathf.FloorToInt((len - 0.4f) / 2.6f));
+                    float size = Mathf.Min(1.6f, len * 0.85f);
                     for (int i = 0; i < n; i++)
                     {
                         float z = b.min.z + (len / n) * (i + 0.5f);
@@ -64,7 +66,7 @@ namespace CrashMates
                         q.transform.SetParent(root, false);
                         q.transform.position = new Vector3(b.center.x, top + 0.008f, z);
                         q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // lies flat, texture "up" = +Z (forward)
-                        q.transform.localScale = new Vector3(1.3f, 1.3f, 1f);
+                        q.transform.localScale = new Vector3(size, size, 1f);
                         var r = q.GetComponent<Renderer>();
                         r.sharedMaterial = chev;
                         r.shadowCastingMode = ShadowCastingMode.Off;

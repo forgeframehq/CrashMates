@@ -40,7 +40,7 @@ namespace CrashMates
 
             // Sea: a near, glossy layer and a lighter far layer toward the horizon.
             var sea = Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.5f, 120f), new Vector3(900f, 1f, 900f), Sea);
-            sea.GetComponent<Renderer>().sharedMaterial = Textures.Gloss(Sea, 0.92f);
+            sea.GetComponent<Renderer>().sharedMaterial = Textures.Gloss(Sea, 0.72f);
             sea.GetComponent<Renderer>().receiveShadows = true;
             Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.45f, 520f), new Vector3(1400f, 1f, 500f), SeaFar);
             // Foam rings where the piers meet the water (placed by Dress) and a few drifting foam patches.
@@ -67,10 +67,10 @@ namespace CrashMates
             Crane(root, new Vector3(30f, seaY, 110f), 34f, 230f);
 
             // Floodlights and banners along both sides, clear of the camera corridor.
-            for (float z = 6f; z < 66f; z += 14f)
+            for (float z = 6f; z < 96f; z += 14f)
                 foreach (float s in new[] { -1f, 1f })
                 {
-                    float x = s * 8.5f, zz = z + (s > 0 ? 7f : 0f);
+                    float x = s * 11f, zz = z + (s > 0 ? 7f : 0f);
                     Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.5f, zz), new Vector3(1.4f, 0.5f, 1.4f), Concrete);
                     Floodlight(root, new Vector3(x, seaY + 1f, zz), 9f);
                     BannerPole(root, new Vector3(x - s * 1.6f, seaY + 1f, zz + 2f));

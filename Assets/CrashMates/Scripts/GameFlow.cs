@@ -30,8 +30,8 @@ namespace CrashMates
         Menu menu;
         GameMode mode = GameMode.Adventure;
         bool swapped;                    // lobby: P2 takes the left side
-        int courseIndex;
-        static readonly string[] CourseNames = { "Sunset Site" };
+        bool chaosFresh;                 // the current Chaos course hasn't been raced yet
+        string courseLabel = "Seaside Sprint";
         Seat leftSeat, rightSeat;        // who drives which side this round (duo)
         float stateTime, raceTime;
         int checkpointIndex;
@@ -58,6 +58,7 @@ namespace CrashMates
             Dress.Course(course.transform);
             course.OnGateOpened += () => Flash("Gate open!");
             rig = CameraRig.Create();
+            rig.course = course;
             Scenery.SetupCamera(rig.Cam);
             hud = Hud.Create();
 
@@ -75,7 +76,7 @@ namespace CrashMates
             menu.OnLocalCoop = m => { mode = m; menu.Hide(); EnterJoin(); };
             menu.OnBodyColour = c => dummy.SetBody(c);
 
-            best = PlayerPrefs.GetFloat("best", 0f);
+            best = PlayerPrefs.GetFloat("best_seaside_v2", 0f);
             // The test bot skips the menus and goes straight to the lobby.
             if (Bot.Wanted()) { menu.Hide(); EnterJoin(); }
             else EnterMenu(true);
@@ -111,6 +112,8 @@ namespace CrashMates
             stateTime = 0f;
             hud.ShowJoin(true);
             rig.Override = CameraRig.Lobby;
+            if (mode == GameMode.Chaos) { if (!chaosFresh) NewChaosCourse(); }
+            else if (courseLabel != "Seaside Sprint") { LoadCourse(Course.FirstCourse); courseLabel = "Seaside Sprint"; }
             course.ResetCourse();
             dummy.Respawn(course.StartSpawn, Vector3.forward);
             rig.Snap();
@@ -120,11 +123,45 @@ namespace CrashMates
             RefreshSlots();
         }
 
+        // ---------------------------------------------------------------- courses
+
+        /// <summary>Swap in a new course built from this layout (the old one is removed).</summary>
+        void LoadCourse(IList<Course.SectionKind> layout)
+        {
+            if (course != null) Destroy(course.gameObject);
+            course = Course.Build(layout);
+            Dress.Course(course.transform);
+            course.OnGateOpened += () => Flash("Gate open!");
+            rig.course = course;
+            checkpointIndex = 0;
+            dummy.Respawn(course.StartSpawn, Vector3.forward);
+            rig.Snap();
+        }
+
+        void NewChaosCourse()
+        {
+            var layout = Course.ChaosLayout(System.Environment.TickCount, 5);
+            LoadCourse(layout);
+            var names = new List<string>();
+            for (int i = 1; i < layout.Count - 1; i++) names.Add(SectionName(layout[i]));
+            courseLabel = "Chaos: " + string.Join(", ", names);
+            chaosFresh = true;
+        }
+
+        static string SectionName(Course.SectionKind k) => k switch
+        {
+            Course.SectionKind.MonkeyBars => "Bars",
+            Course.SectionKind.Sweeper => "Sweeper",
+            _ => k.ToString(),
+        };
+
         void EnterCountdown()
         {
             state = State.Countdown;
             stateTime = 0f;
             hud.ShowJoin(false);
+            // Chaos: "a new course every run".
+            if (mode == GameMode.Chaos) { if (!chaosFresh) NewChaosCourse(); chaosFresh = false; }
             course.ResetCourse();
             checkpointIndex = 0;
             raceTime = 0f;
@@ -170,8 +207,8 @@ namespace CrashMates
             state = State.Finished;
             stateTime = 0f;
             dummy.controlsEnabled = false;
-            bool record = best <= 0f || raceTime < best;
-            if (record) { best = raceTime; PlayerPrefs.SetFloat("best", best); PlayerPrefs.Save(); }
+            bool record = mode != GameMode.Chaos && (best <= 0f || raceTime < best);
+            if (record) { best = raceTime; PlayerPrefs.SetFloat("best_seaside_v2", best); PlayerPrefs.Save(); }
             hud.center.text = FormatTime(raceTime);
             hud.sub.text = (record ? "New best time!\n" : "Best: " + FormatTime(best) + "\n") +
                            "A / Space / Enter: race again    B / Esc: back to the lobby";
@@ -238,13 +275,13 @@ namespace CrashMates
             foreach (var s in seats) swapPressed |= s.kind == DeviceKind.Gamepad && s.pad != null && s.pad.buttonWest.wasPressedThisFrame;
             if (swapPressed && seats.Count >= 2) { swapped = !swapped; RefreshSlots(); }
 
-            // Pick a course (LB / RB, or [ and ]).
+            // Chaos: LB / RB (or [ and ]) rolls a new random course.
             int dir = 0;
             foreach (var s in seats)
                 if (s.kind == DeviceKind.Gamepad && s.pad != null)
-                    dir += (s.pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (s.pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
-            if (kbd != null) dir += (kbd.rightBracketKey.wasPressedThisFrame ? 1 : 0) - (kbd.leftBracketKey.wasPressedThisFrame ? 1 : 0);
-            if (dir != 0) { courseIndex = (courseIndex + dir + CourseNames.Length) % CourseNames.Length; RefreshSlots(); }
+                    dir += (s.pad.rightShoulder.wasPressedThisFrame ? 1 : 0) + (s.pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
+            if (kbd != null) dir += (kbd.rightBracketKey.wasPressedThisFrame ? 1 : 0) + (kbd.leftBracketKey.wasPressedThisFrame ? 1 : 0);
+            if (dir != 0 && mode == GameMode.Chaos) { NewChaosCourse(); RefreshSlots(); }
 
             // While waiting, everyone already drives their half of the dummy (no jumping: A starts).
             if (seats.Count > 0)
@@ -317,7 +354,7 @@ namespace CrashMates
             }
             dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
             string start = seats.Count == 0 ? "JOIN TO START" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
-            hud.SetLobby(ModeName(mode), (CourseNames.Length > 1 ? "<  " : "") + CourseNames[courseIndex] + (CourseNames.Length > 1 ? "  >  (LB / RB)" : ""), start);
+            hud.SetLobby(ModeName(mode), courseLabel + (mode == GameMode.Chaos ? "   (LB / RB: reroll)" : ""), start);
             hud.sub.text = "";
         }
 

@@ -32,15 +32,10 @@ namespace CrashMates
         public static readonly Shot Lobby = new Shot(new Vector3(0.0f, 0.9f, -3.4f), new Vector3(0f, 0.35f, 0f), 52f);
         public static readonly Shot Overhead = new Shot(new Vector3(0.5f, 5.6f, -4.0f), new Vector3(0f, 0f, 1.8f), 60f);
 
-        /// <summary>Course zones (z ranges of the pelvis) and the shot used there. Matches Course.cs.</summary>
-        static readonly (float from, float to, Shot shot)[] Zones =
-        {
-            (22.5f, 26.3f, WallShot),
-            (33.0f, 38.2f, SideShot),
-            (45.6f, 56.2f, Overhead),
-        };
 
         public Transform target;
+        /// <summary>The course being played: its sections decide the shot.</summary>
+        public Course course;
         /// <summary>When set, this shot is used everywhere (lobby).</summary>
         public Shot? Override;
         Vector3 vel;
@@ -69,10 +64,27 @@ namespace CrashMates
 
         Shot Want(Vector3 p) => Override ?? ShotAt(p);
 
-        public static Shot ShotAt(Vector3 p)
+        /// <summary>Shot for the obstacle at this point: rear-up at a wall, side-on under monkey bars,
+        /// overhead over wobbly tiles and the balance beam, the default elsewhere.</summary>
+        public Shot ShotAt(Vector3 p)
         {
-            foreach (var z in Zones)
-                if (p.z > z.from && p.z < z.to) return z.shot;
+            if (course == null) return Default;
+            foreach (var s in course.sections)
+            {
+                switch (s.kind)
+                {
+                    case Course.SectionKind.Wall:
+                        if (p.z > s.keyZ0 - 3.4f && p.z < s.keyZ0 + 0.3f && p.y < s.exitY + 0.3f) return WallShot;
+                        break;
+                    case Course.SectionKind.MonkeyBars:
+                        if (p.z > s.keyZ0 - 0.9f && p.z < s.keyZ1 + 0.5f) return SideShot;
+                        break;
+                    case Course.SectionKind.Tiles:
+                    case Course.SectionKind.Beam:
+                        if (p.z > s.keyZ0 - 0.5f && p.z < s.keyZ1 + 0.5f) return Overhead;
+                        break;
+                }
+            }
             return Default;
         }
 

@@ -57,8 +57,9 @@ namespace CrashMates
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Look.Sky;
-            RenderSettings.fogStartDistance = 140f;
-            RenderSettings.fogEndDistance = 520f;
+            RenderSettings.fogStartDistance = 160f;
+            RenderSettings.fogEndDistance = 1400f;
+            SkyDome();
 
             var volumeGo = new GameObject("Post Processing");
             var volume = volumeGo.AddComponent<Volume>();
@@ -83,6 +84,47 @@ namespace CrashMates
             Backdrop.Build();
         }
 
+        public static readonly Color Horizon = new Color(0.86f, 0.93f, 1f);
+        static readonly Color Zenith = new Color(0.22f, 0.52f, 0.95f);
+        static bool dome;
+
+        /// <summary>
+        /// The visible sky: a big inside-out sphere with a clean pale-horizon-to-deep-blue gradient
+        /// (the mockups' sunny sky). The procedural skybox stays set for reflections and ambient.
+        /// </summary>
+        static void SkyDome()
+        {
+            dome = false;
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return;
+            const int n = 256;
+            var tex = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "SkyGradient" };
+            for (int i = 0; i < n; i++)
+            {
+                float v = i / (n - 1f);                 // 0 bottom .. 1 top of the sphere
+                float up = Mathf.Clamp01((v - 0.5f) * 2f);
+                Color c = v < 0.5f ? Horizon : Color.Lerp(Horizon, Zenith, Mathf.Pow(up, 0.55f));
+                tex.SetPixel(0, i, c);
+            }
+            tex.Apply();
+            var m = new Material(shader);
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 1f);   // draw the inside
+            if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f); // everything else draws over it
+            m.renderQueue = 1000;                                   // behind everything
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.name = "Sky Dome";
+            go.transform.position = new Vector3(0f, -20f, 80f);
+            go.transform.localScale = Vector3.one * 700f;
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            dome = true;
+        }
+
         public static void SetupCamera(Camera cam)
         {
             var data = cam.GetUniversalAdditionalCameraData();
@@ -90,9 +132,9 @@ namespace CrashMates
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             data.antialiasingQuality = AntialiasingQuality.High;
             data.renderShadows = true;
-            if (sky != null) cam.clearFlags = CameraClearFlags.Skybox;
-            else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Look.Sky; }
-            cam.farClipPlane = Mathf.Max(cam.farClipPlane, 600f);
+            if (sky != null && !dome) cam.clearFlags = CameraClearFlags.Skybox;
+            else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Horizon; }
+            cam.farClipPlane = Mathf.Max(cam.farClipPlane, 1600f);
         }
     }
 }
