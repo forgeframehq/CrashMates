@@ -38,8 +38,13 @@ namespace CrashMates
             if (cache.TryGetValue(c, out var m) && m != null) return m;
             if (baseMaterial == null)
             {
+                // A real material asset in Resources: it ships in the player build with its shader
+                // variants. (rp.defaultMaterial is editor-only and a primitive's default material is
+                // the built-in pipeline one: both rendered PINK in Sudhi's Windows build.)
                 var rp = GraphicsSettings.currentRenderPipeline;
-                if (rp != null && rp.defaultMaterial != null) baseMaterial = rp.defaultMaterial;
+                var asset = Resources.Load<Material>("Materials/LitBase");
+                if (asset != null) baseMaterial = asset;
+                else if (rp != null && rp.defaultMaterial != null) baseMaterial = rp.defaultMaterial;
                 else
                 {
                     // Fallback: borrow the material a primitive is created with.

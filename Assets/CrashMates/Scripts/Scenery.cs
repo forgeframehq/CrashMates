@@ -98,7 +98,8 @@ namespace CrashMates
         static void SkyDome()
         {
             dome = false;
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var unlit = Resources.Load<Material>("Materials/UnlitBase");
+            var shader = unlit != null ? unlit.shader : Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) return;
             const int n = 256;
             var tex = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "SkyGradient" };
@@ -110,7 +111,7 @@ namespace CrashMates
                 tex.SetPixel(0, i, c);
             }
             tex.Apply();
-            var m = new Material(shader);
+            var m = unlit != null ? new Material(unlit) : new Material(shader);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", Color.white);
             if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 1f);   // draw the inside
