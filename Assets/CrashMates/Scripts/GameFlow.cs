@@ -50,6 +50,7 @@ namespace CrashMates
 
             Scenery.Setup();
             course = Course.Build();
+            Dress.Course(course.transform);
             course.OnGateOpened += () => Flash("Gate open!");
             rig = CameraRig.Create();
             Scenery.SetupCamera(rig.Cam);

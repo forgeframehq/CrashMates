@@ -107,10 +107,8 @@ namespace CrashMates
             left = BuildSide("Left", -1f, p, leftColor);
             right = BuildSide("Right", 1f, p, rightColor);
 
-            // Crash-test-dummy details: target stickers and eyes (visual only).
-            Sticker(chest.transform, new Vector3(0f, 0.1f, 0.51f), 0.16f);
-            Sticker(head.transform, new Vector3(0.17f, 0.1f, 0.47f), 0.05f);
-            Sticker(head.transform, new Vector3(-0.17f, 0.1f, 0.47f), 0.05f);
+            // Looks (glossy shells, decals, joints, gloves, boots) live in DummyLook.
+            look = DummyLook.Dress(this, p, leftColor, rightColor);
 
             foreach (var rb in parts)
             {
@@ -570,8 +568,11 @@ namespace CrashMates
             getUpUntil = 0f;
         }
 
+        DummyLook look;
+
         public void SetColors(Color leftColor, Color rightColor)
         {
+            if (look != null) look.SetColors(leftColor, rightColor);
             foreach (var rb in new[] { left.upperArm, left.foreArm, left.thigh, left.shin }) Look.Paint(rb.gameObject, leftColor);
             foreach (var rb in new[] { right.upperArm, right.foreArm, right.thigh, right.shin }) Look.Paint(rb.gameObject, rightColor);
         }
