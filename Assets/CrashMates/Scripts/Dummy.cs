@@ -570,6 +570,8 @@ namespace CrashMates
 
         DummyLook look;
 
+        public void SetBody(Color c) { if (look != null) look.SetBody(c); }
+
         public void SetColors(Color leftColor, Color rightColor)
         {
             if (look != null) look.SetColors(leftColor, rightColor);

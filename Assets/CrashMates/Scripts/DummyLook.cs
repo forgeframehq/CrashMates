@@ -18,6 +18,8 @@ namespace CrashMates
         readonly List<Renderer> leftParts = new List<Renderer>();
         readonly List<Renderer> rightParts = new List<Renderer>();
         Dummy d;
+        Material bodyMat;
+        readonly List<Renderer> bodyParts = new List<Renderer>();
 
         public static DummyLook Dress(Dummy d, Vector3 p, Color leftColor, Color rightColor)
         {
@@ -31,6 +33,7 @@ namespace CrashMates
         void Build(Vector3 p)
         {
             var body = Textures.Gloss(Yellow, 0.72f);
+            bodyMat = body;
             var joint = Textures.Gloss(Joint, 0.55f);
             var decal = Textures.Mat("decal", Textures.Decal(), Vector2.one, 0.72f, false);
 
@@ -97,7 +100,15 @@ namespace CrashMates
                                        size.z / Along(t.rotation * Vector3.forward));
             var r = go.GetComponent<Renderer>();
             if (m != null) r.sharedMaterial = m;
+            if (m != null && m == bodyMat) bodyParts.Add(r);
             return r;
+        }
+
+        /// <summary>Customise: repaint the torso/head/hip shells (decals and joints stay).</summary>
+        public void SetBody(Color c)
+        {
+            var m = Textures.Gloss(c, 0.72f);
+            foreach (var r in bodyParts) if (r != null) r.sharedMaterial = m;
         }
 
         public void SetColors(Color leftColor, Color rightColor)

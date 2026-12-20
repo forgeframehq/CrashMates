@@ -22,6 +22,8 @@ namespace CrashMates
         public const string Logo = "<color=#FFFFFF>TWO BRAINS</color>\n<color=#FFC81A>ONE DUMMY</color>";
         static readonly Color PillColor = new Color(0.06f, 0.09f, 0.16f, 0.82f);
         GameObject leftPill, rightPill;
+        Text lobbyMode, lobbyCourse, lobbyStart, cardAName, cardBName, cardAReady, cardBReady;
+        Image cardATag, cardBTag;
         Image leftTag, rightTag, barBack, barFill;
         Text leftTagText, rightTagText, markerLText, markerRText;
         RectTransform markerL, markerR;
@@ -57,46 +59,41 @@ namespace CrashMates
             center = MakeText(safe, "Center", new Vector2(0.1f, 0.42f), new Vector2(0.9f, 0.68f), 150, TextAnchor.MiddleCenter);
             sub = MakeText(safe, "Sub", new Vector2(0.1f, 0.30f), new Vector2(0.9f, 0.42f), 46, TextAnchor.MiddleCenter);
 
-            // Join screen / main menu (look from Sudhi's menu mockup): an angled dark-blue panel on
-            // the left with the chunky logo and a yellow primary button; the live course shows behind.
-            joinPanel = Group("Join");
+            // Team Lobby (look from Sudhi's lobby mockup): header top left, a card per side with
+            // who holds it, the live dummy in the middle (players can already wobble their half),
+            // course picker, swap sides and the yellow START GAME at the bottom.
+            joinPanel = Group("Lobby");
             var jp = joinPanel.transform;
-            var slab = Panel(jp, new Vector2(-0.25f, -0.25f), new Vector2(0.43f, 1.25f));
-            slab.color = new Color(0.05f, 0.11f, 0.28f, 0.93f);
-            slab.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -7f);
-            var edge = Panel(jp, new Vector2(0.43f, -0.25f), new Vector2(0.437f, 1.25f));
-            edge.color = new Color(0.10f, 0.78f, 0.95f, 0.9f);
-            edge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            edge.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -7f);
-            title = MakeText(jp, "Title", new Vector2(0.03f, 0.66f), new Vector2(0.40f, 0.97f), 150, TextAnchor.MiddleLeft);
-            title.text = Logo;
+            var head = Panel(jp, new Vector2(0.01f, 0.885f), new Vector2(0.50f, 0.98f));
+            head.color = PillColor;
+            title = MakeText(head.transform, "Title", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 60, TextAnchor.MiddleLeft);
             title.supportRichText = true;
             title.fontStyle = FontStyle.BoldAndItalic;
-            title.lineSpacing = 0.85f;
-            title.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 4f);
-            var shadow = title.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
-            shadow.effectDistance = new Vector2(8f, -8f);
-            title.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
-            var tagline = MakeText(jp, "Tagline", new Vector2(0.03f, 0.60f), new Vector2(0.40f, 0.66f), 34, TextAnchor.MiddleLeft);
-            tagline.text = "Two players. One body. One arm and one leg each.";
-            tagline.fontStyle = FontStyle.Italic;
-            var play = Panel(jp, new Vector2(0.03f, 0.47f), new Vector2(0.38f, 0.57f));
-            play.color = new Color(1f, 0.80f, 0.10f);
-            play.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.95f, 0.6f, 0.9f);
-            var playText = MakeText(play.transform, "Play", new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.92f), 58, TextAnchor.MiddleLeft);
-            playText.text = "LOCAL CO-OP";
-            playText.fontStyle = FontStyle.BoldAndItalic;
-            playText.color = new Color(0.06f, 0.08f, 0.16f);
-            playText.GetComponent<Outline>().enabled = false;
-            slotABox = Panel(jp, new Vector2(0.03f, 0.33f), new Vector2(0.38f, 0.44f));
-            slotA = MakeText(slotABox.transform, "SlotA", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 34, TextAnchor.MiddleLeft);
-            slotBBox = Panel(jp, new Vector2(0.03f, 0.20f), new Vector2(0.38f, 0.31f));
-            slotB = MakeText(slotBBox.transform, "SlotB", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 34, TextAnchor.MiddleLeft);
-            var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.03f, 0.03f), new Vector2(0.40f, 0.18f), 26, TextAnchor.MiddleLeft);
-            joinHelp.text =
-                "Join: A on a controller, SPACE (keyboard left) or ENTER (keyboard right).\n" +
-                "Press again to start. Alone? You control both sides.  B / Esc: leave.";
+            title.text = "<color=#FFC81A>TWO BRAINS ONE DUMMY</color>  |  TEAM LOBBY";
+            var modeBox = Panel(jp, new Vector2(0.72f, 0.89f), new Vector2(0.99f, 0.975f));
+            modeBox.color = PillColor;
+            lobbyMode = MakeText(modeBox.transform, "Mode", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 44, TextAnchor.MiddleCenter);
+            lobbyMode.fontStyle = FontStyle.BoldAndItalic;
+            slotABox = Card(jp, new Vector2(0.03f, 0.36f), new Vector2(0.29f, 0.68f), "LEFT SIDE", out cardATag, out cardAName, out cardAReady);
+            slotBBox = Card(jp, new Vector2(0.71f, 0.36f), new Vector2(0.97f, 0.68f), "RIGHT SIDE", out cardBTag, out cardBName, out cardBReady);
+            slotA = cardAName; slotB = cardBName;
+            var courseBox = Panel(jp, new Vector2(0.02f, 0.04f), new Vector2(0.34f, 0.14f));
+            courseBox.color = PillColor;
+            lobbyCourse = MakeText(courseBox.transform, "Course", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 44, TextAnchor.MiddleCenter);
+            lobbyCourse.fontStyle = FontStyle.BoldAndItalic;
+            var swapBox = Panel(jp, new Vector2(0.38f, 0.05f), new Vector2(0.62f, 0.13f));
+            swapBox.color = PillColor;
+            var swap = MakeText(swapBox.transform, "Swap", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 40, TextAnchor.MiddleCenter);
+            swap.fontStyle = FontStyle.BoldAndItalic;
+            swap.text = "SWAP SIDES  (X / Tab)";
+            var start = Panel(jp, new Vector2(0.66f, 0.03f), new Vector2(0.98f, 0.15f));
+            start.color = new Color(1f, 0.80f, 0.10f);
+            lobbyStart = MakeText(start.transform, "Start", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 56, TextAnchor.MiddleCenter);
+            lobbyStart.fontStyle = FontStyle.BoldAndItalic;
+            lobbyStart.color = new Color(0.05f, 0.07f, 0.15f);
+            lobbyStart.GetComponent<Outline>().enabled = false;
+            var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.2f, 0.16f), new Vector2(0.8f, 0.22f), 26, TextAnchor.MiddleCenter);
+            joinHelp.text = "Join: A on a controller, SPACE (keyboard left) or ENTER (keyboard right). Wobble your half while you wait!  B / Esc: leave";
 
             // Race layer (look follows Sudhi's mockups: side pills in the corners, timer and
             // checkpoint progress bar top centre, P1/P2 tags floating over the hands).
@@ -203,19 +200,61 @@ namespace CrashMates
 
         void Update() => ApplySafeArea();
 
+        public void ShowNone()
+        {
+            joinPanel.SetActive(false);
+            racePanel.SetActive(false);
+            center.text = sub.text = "";
+            ShowMarkers(false);
+        }
+
         public void ShowJoin(bool on)
         {
             joinPanel.SetActive(on);
             racePanel.SetActive(!on);
         }
 
-        public void SetSlot(int i, string text, Color? color)
+        Image Card(Transform parent, Vector2 min, Vector2 max, string side, out Image tag, out Text name, out Text ready)
         {
-            var t = i == 0 ? slotA : slotB;
-            var box = i == 0 ? slotABox : slotBBox;
-            t.text = text;
-            box.color = color.HasValue ? new Color(color.Value.r * 0.5f, color.Value.g * 0.5f, color.Value.b * 0.5f, 0.75f)
-                                       : new Color(0f, 0f, 0f, 0.45f);
+            var box = Panel(parent, min, max);
+            box.color = PillColor;
+            box.gameObject.AddComponent<Outline>().effectDistance = new Vector2(4f, -4f);
+            tag = Panel(box.transform, new Vector2(0.05f, 0.74f), new Vector2(0.28f, 0.94f));
+            var tagText = MakeText(tag.transform, "Tag", Vector2.zero, Vector2.one, 44, TextAnchor.MiddleCenter);
+            tagText.name = "TagText";
+            var sideText = MakeText(box.transform, "Side", new Vector2(0.32f, 0.74f), new Vector2(0.97f, 0.94f), 44, TextAnchor.MiddleLeft);
+            sideText.text = side;
+            sideText.fontStyle = FontStyle.BoldAndItalic;
+            var nameBox = Panel(box.transform, new Vector2(0.05f, 0.40f), new Vector2(0.95f, 0.68f));
+            nameBox.color = new Color(1f, 1f, 1f, 0.07f);
+            name = MakeText(nameBox.transform, "Name", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 40, TextAnchor.MiddleCenter);
+            var readyBox = Panel(box.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.32f));
+            ready = MakeText(readyBox.transform, "Ready", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 46, TextAnchor.MiddleCenter);
+            ready.fontStyle = FontStyle.BoldAndItalic;
+            return box;
+        }
+
+        /// <summary>One lobby card: side 0 = left, 1 = right. label null = nobody has joined for it.</summary>
+        public void SetCard(int side, string label, string device, Color colour)
+        {
+            var box = side == 0 ? slotABox : slotBBox;
+            var tag = side == 0 ? cardATag : cardBTag;
+            var name = side == 0 ? cardAName : cardBName;
+            var ready = side == 0 ? cardAReady : cardBReady;
+            box.GetComponent<Outline>().effectColor = colour;
+            tag.color = colour;
+            tag.GetComponentInChildren<Text>().text = label ?? "P" + (side + 1);
+            bool joined = label != null;
+            name.text = joined ? device : "Press A, Space or Enter";
+            ready.text = joined ? "READY" : "WAITING...";
+            ready.transform.parent.GetComponent<Image>().color = joined ? new Color(0.10f, 0.55f, 0.20f) : new Color(1f, 1f, 1f, 0.1f);
+        }
+
+        public void SetLobby(string mode, string course, string start)
+        {
+            lobbyMode.text = mode;
+            lobbyCourse.text = course;
+            lobbyStart.text = start;
         }
 
         /// <summary>Dark rounded-look pill with a coloured player tag at its outer end.</summary>

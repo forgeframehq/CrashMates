@@ -28,6 +28,8 @@ namespace CrashMates
         public static readonly Shot Default = new Shot(new Vector3(0.7f, 2.1f, -4.5f), new Vector3(0f, 0.7f, 1.8f), 60f);
         public static readonly Shot WallShot = new Shot(new Vector3(0.4f, 0.8f, -4.0f), new Vector3(0f, 2.0f, 1.2f), 64f);
         public static readonly Shot SideShot = new Shot(new Vector3(5.6f, 1.4f, 0.6f), new Vector3(0f, 0.8f, 0.9f), 60f);
+        /// <summary>Team lobby: close behind and a little below, dummy big in the middle of the screen.</summary>
+        public static readonly Shot Lobby = new Shot(new Vector3(0.0f, 0.9f, -3.4f), new Vector3(0f, 0.35f, 0f), 52f);
         public static readonly Shot Overhead = new Shot(new Vector3(0.5f, 5.6f, -4.0f), new Vector3(0f, 0f, 1.8f), 60f);
 
         /// <summary>Course zones (z ranges of the pelvis) and the shot used there. Matches Course.cs.</summary>
@@ -39,6 +41,8 @@ namespace CrashMates
         };
 
         public Transform target;
+        /// <summary>When set, this shot is used everywhere (lobby).</summary>
+        public Shot? Override;
         Vector3 vel;
         Vector3 focus;
         Shot shot = Default;
@@ -63,6 +67,8 @@ namespace CrashMates
             return rig;
         }
 
+        Shot Want(Vector3 p) => Override ?? ShotAt(p);
+
         public static Shot ShotAt(Vector3 p)
         {
             foreach (var z in Zones)
@@ -74,7 +80,7 @@ namespace CrashMates
         {
             if (target == null) return;
             focus = target.position;
-            shot = ShotAt(focus);
+            shot = Want(focus);
             Apply(true);
         }
 
@@ -87,7 +93,7 @@ namespace CrashMates
             focus = new Vector3(Mathf.Lerp(focus.x, t.x, k),
                                 Mathf.Lerp(focus.y, t.y, 1f - Mathf.Exp(-2.5f * Time.deltaTime)),
                                 Mathf.Lerp(focus.z, t.z, k));
-            shot = Shot.Lerp(shot, ShotAt(focus), 1f - Mathf.Exp(-3f * Time.deltaTime));
+            shot = Shot.Lerp(shot, Want(focus), 1f - Mathf.Exp(-3f * Time.deltaTime));
             Apply(false);
         }
 

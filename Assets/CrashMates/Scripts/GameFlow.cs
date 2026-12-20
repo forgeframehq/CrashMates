@@ -18,7 +18,7 @@ namespace CrashMates
     /// <summary>Join screen → countdown → race → result, and the glue between input, dummy and course.</summary>
     public class GameFlow : MonoBehaviour
     {
-        enum State { Join, Countdown, Race, Finished }
+        enum State { Menu, Join, Countdown, Race, Finished }
 
         State state;
         readonly List<Seat> seats = new List<Seat>();
@@ -27,6 +27,11 @@ namespace CrashMates
         Dummy dummy;
         CameraRig rig;
         Hud hud;
+        Menu menu;
+        GameMode mode = GameMode.Adventure;
+        bool swapped;                    // lobby: P2 takes the left side
+        int courseIndex;
+        static readonly string[] CourseNames = { "Sunset Site" };
         Seat leftSeat, rightSeat;        // who drives which side this round (duo)
         float stateTime, raceTime;
         int checkpointIndex;
@@ -63,19 +68,52 @@ namespace CrashMates
             dummy.OnStepSide += OnStep;
             dummy.OnJumpResult += OnJumpResult;
 
+            int body = PlayerPrefs.GetInt("body", 0);
+            if (body > 0 && body < Menu.BodyColours.Length) dummy.SetBody(Menu.BodyColours[body].colour);
+
+            menu = Menu.Create();
+            menu.OnLocalCoop = m => { mode = m; menu.Hide(); EnterJoin(); };
+            menu.OnBodyColour = c => dummy.SetBody(c);
+
             best = PlayerPrefs.GetFloat("best", 0f);
-            EnterJoin();
+            // The test bot skips the menus and goes straight to the lobby.
+            if (Bot.Wanted()) { menu.Hide(); EnterJoin(); }
+            else EnterMenu(true);
 
             if (Bot.Wanted()) gameObject.AddComponent<Bot>().Init(this, dummy, course);
         }
 
         // ---------------------------------------------------------------- states
 
+        void EnterMenu(bool fromStart)
+        {
+            state = State.Menu;
+            stateTime = 0f;
+            seats.Clear();
+            hud.ShowNone();
+            rig.Override = null;
+            dummy.controlsEnabled = false;
+            dummy.Respawn(course.StartSpawn, Vector3.forward);
+            rig.Snap();
+            if (fromStart) menu.ShowMain(); else menu.ShowMulti();
+        }
+
+        static string ModeName(GameMode m) => m switch
+        {
+            GameMode.Chaos => "CHAOS",
+            GameMode.TimeTrial => "TIME TRIAL",
+            _ => "ADVENTURE",
+        };
+
         void EnterJoin()
         {
             state = State.Join;
             stateTime = 0f;
             hud.ShowJoin(true);
+            rig.Override = CameraRig.Lobby;
+            course.ResetCourse();
+            dummy.Respawn(course.StartSpawn, Vector3.forward);
+            rig.Snap();
             hud.center.text = "";
             hud.sub.text = best > 0f ? "Best time: " + FormatTime(best) : "";
             dummy.controlsEnabled = false;
@@ -95,15 +133,11 @@ namespace CrashMates
             rig.Snap();
             hud.SetProgressMarks(ProgressMarks());
 
+            rig.Override = null;
+            rig.Snap();
             if (seats.Count >= 2)
             {
-                // Random sides every round.
-                bool swap = Random.value < 0.5f;
-                leftSeat = swap ? seats[1] : seats[0];
-                rightSeat = swap ? seats[0] : seats[1];
-                // Colours belong to the SIDE, not the player: left limbs are always blue, right always orange.
-                leftSeat.color = Look.PlayerOne;
-                rightSeat.color = Look.PlayerTwo;
+                AssignSides();   // sides as chosen in the lobby (Swap Sides)
                 dummy.SetColors(leftSeat.color, rightSeat.color);
                 hud.SetSides(leftSeat.label, leftSeat.color, rightSeat.label, rightSeat.color);
                 hud.sides.text = "";
@@ -140,7 +174,7 @@ namespace CrashMates
             if (record) { best = raceTime; PlayerPrefs.SetFloat("best", best); PlayerPrefs.Save(); }
             hud.center.text = FormatTime(raceTime);
             hud.sub.text = (record ? "New best time!\n" : "Best: " + FormatTime(best) + "\n") +
-                           "A / Space / Enter: race again (sides reshuffle)    B / Esc: back";
+                           "A / Space / Enter: race again    B / Esc: back to the lobby";
         }
 
         // ---------------------------------------------------------------- loop
@@ -153,12 +187,13 @@ namespace CrashMates
             DropDisconnected();
             switch (state)
             {
+                case State.Menu: dummy.SetInput(default, default); break;
                 case State.Join: UpdateJoin(); break;
                 case State.Countdown: UpdateCountdown(); break;
                 case State.Race: UpdateRace(); break;
                 case State.Finished: UpdateFinished(); break;
             }
-            if (state != State.Join && state != State.Finished)
+            if (state != State.Join && state != State.Finished && state != State.Menu)
                 hud.center.text = Time.time < flashUntil ? flash : (state == State.Countdown ? hud.center.text : "");
         }
 
@@ -187,12 +222,61 @@ namespace CrashMates
                 var s = seats[i];
                 if (s.BackPressed()) { seats.RemoveAt(i); Relabel(); RefreshSlots(); return; }
             }
+            if (seats.Count == 0 && stateTime > 0.3f)
+            {
+                bool back = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+                foreach (var pad in Gamepad.all) back |= pad.buttonEast.wasPressedThisFrame;
+                if (back && !Bot.Wanted()) { EnterMenu(false); return; }
+            }
             if (seats.Count > 0 && Time.time - joinedAt > 0.25f)
                 foreach (var s in seats)
                     if (s.ConfirmPressed()) { EnterCountdown(); return; }
 
-            // Let the dummy idle-wobble in the background.
-            dummy.SetInput(default, default);
+            // Swap sides (X on a controller, Tab on the keyboard).
+            var kbd = Keyboard.current;
+            bool swapPressed = kbd != null && kbd.tabKey.wasPressedThisFrame;
+            foreach (var s in seats) swapPressed |= s.kind == DeviceKind.Gamepad && s.pad != null && s.pad.buttonWest.wasPressedThisFrame;
+            if (swapPressed && seats.Count >= 2) { swapped = !swapped; RefreshSlots(); }
+
+            // Pick a course (LB / RB, or [ and ]).
+            int dir = 0;
+            foreach (var s in seats)
+                if (s.kind == DeviceKind.Gamepad && s.pad != null)
+                    dir += (s.pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (s.pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
+            if (kbd != null) dir += (kbd.rightBracketKey.wasPressedThisFrame ? 1 : 0) - (kbd.leftBracketKey.wasPressedThisFrame ? 1 : 0);
+            if (dir != 0) { courseIndex = (courseIndex + dir + CourseNames.Length) % CourseNames.Length; RefreshSlots(); }
+
+            // While waiting, everyone already drives their half of the dummy (no jumping: A starts).
+            if (seats.Count > 0)
+            {
+                AssignSides();
+                dummy.controlsEnabled = true;
+                SideInput l, r;
+                if (seats.Count >= 2) { l = leftSeat.ReadSide(); r = rightSeat.ReadSide(); }
+                else seats[0].ReadSolo(out l, out r);
+                l.jump = r.jump = false;
+                l.respawn = r.respawn = false;
+                dummy.SetInput(l, r);
+                if (dummy.Center.y < course.killY || l.respawn) dummy.Respawn(course.StartSpawn, Vector3.forward);
+            }
+            else
+            {
+                dummy.controlsEnabled = false;
+                dummy.SetInput(default, default);
+            }
+        }
+
+        void AssignSides()
+        {
+            if (seats.Count >= 2)
+            {
+                leftSeat = swapped ? seats[1] : seats[0];
+                rightSeat = swapped ? seats[0] : seats[1];
+                // Colours belong to the SIDE, not the player: left limbs are always blue, right always orange.
+                leftSeat.color = Look.PlayerOne;
+                rightSeat.color = Look.PlayerTwo;
+            }
+            else if (seats.Count == 1) leftSeat = rightSeat = seats[0];
         }
 
         void Join(Seat s)
@@ -210,19 +294,31 @@ namespace CrashMates
                 seats[i].label = "P" + (i + 1);
                 seats[i].color = i == 0 ? Look.PlayerOne : Look.PlayerTwo;
             }
+            if (seats.Count < 2) swapped = false;
         }
 
         void RefreshSlots()
         {
-            for (int i = 0; i < 2; i++)
+            AssignSides();
+            if (seats.Count >= 2)
             {
-                if (i < seats.Count)
-                    hud.SetSlot(i, $"{seats[i].label}  READY\n{seats[i].DeviceName}", seats[i].color);
-                else
-                    hud.SetSlot(i, $"P{i + 1}  Press A, Space or Enter to join", null);
+                hud.SetCard(0, leftSeat.label, leftSeat.DeviceName, Look.PlayerOne);
+                hud.SetCard(1, rightSeat.label, rightSeat.DeviceName, Look.PlayerTwo);
             }
-            if (seats.Count == 0) hud.sub.text = best > 0f ? "Best time: " + FormatTime(best) : "";
-            else hud.sub.text = seats.Count == 1 ? "Press again to start a SOLO run, or wait for a mate" : "Press again to start!";
+            else if (seats.Count == 1)
+            {
+                hud.SetCard(0, seats[0].label, seats[0].DeviceName + " (solo: both sides)", Look.PlayerOne);
+                hud.SetCard(1, null, null, Look.PlayerTwo);
+            }
+            else
+            {
+                hud.SetCard(0, null, null, Look.PlayerOne);
+                hud.SetCard(1, null, null, Look.PlayerTwo);
+            }
+            dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
+            string start = seats.Count == 0 ? "JOIN TO START" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
+            hud.SetLobby(ModeName(mode), (CourseNames.Length > 1 ? "<  " : "") + CourseNames[courseIndex] + (CourseNames.Length > 1 ? "  >  (LB / RB)" : ""), start);
+            hud.sub.text = "";
         }
 
         void UpdateCountdown()
