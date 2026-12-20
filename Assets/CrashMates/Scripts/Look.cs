@@ -12,7 +12,7 @@ namespace CrashMates
         public static readonly Color PlayerTwo = new Color(1.00f, 0.50f, 0.10f);   // orange
         public static readonly Color DummyBody = new Color(1.00f, 0.84f, 0.12f);   // crash-test yellow
         public static readonly Color DummyDark = new Color(0.10f, 0.10f, 0.12f);
-        public static readonly Color Ground = new Color(0.88f, 0.88f, 0.86f);     // light concrete
+        public static readonly Color Ground = new Color(0.74f, 0.76f, 0.78f);     // light concrete (not white: the floor blew out under the sun)
         public static readonly Color GroundAlt = new Color(0.78f, 0.79f, 0.78f);
         public static readonly Color Hazard = new Color(0.95f, 0.30f, 0.25f);
         public static readonly Color Metal = new Color(1.00f, 0.74f, 0.08f);      // construction yellow steel

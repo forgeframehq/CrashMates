@@ -78,7 +78,7 @@ namespace CrashMates
             var color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(30f);
             color.contrast.Override(22f);
-            color.postExposure.Override(0.1f);
+            color.postExposure.Override(-0.15f);
             volume.sharedProfile = profile;
 
             Backdrop.Build();
