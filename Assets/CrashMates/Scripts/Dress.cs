@@ -29,47 +29,59 @@ namespace CrashMates
                     var edge = Strip(root, new Vector3(b.center.x + s * (b.extents.x - 0.18f), top + 0.012f, b.center.z), new Vector3(0.36f, 0.02f, len), stripes);
                     edge.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(1f, len / 0.45f), 0.35f, false);
                 }
-                // Striped band across the front face (the side you run up to).
-                float band = Mathf.Min(0.3f, b.size.y);
+                // Chunky blocks like the mockups: a concrete skirt hangs under the thin deck so each
+                // platform reads as a thick padded block, with a thick hazard band round its top.
+                const float skirt = 1.1f, band = 0.42f;
+                var sk = Look.Prop(root, PrimitiveType.Cube, new Vector3(b.center.x, b.min.y - skirt / 2f + 0.01f, b.center.z),
+                                   new Vector3(b.size.x - 0.04f, skirt, len - 0.04f), new Color(0.66f, 0.67f, 0.70f));
+                sk.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 var front = Strip(root, new Vector3(b.center.x, top - band / 2f, b.min.z - 0.012f), new Vector3(b.size.x, band, 0.02f), stripes);
-                front.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(b.size.x / 0.45f, 1f), 0.35f, false);
+                front.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(b.size.x / 0.6f, 1f), 0.35f, false);
+                var back = Strip(root, new Vector3(b.center.x, top - band / 2f, b.max.z + 0.012f), new Vector3(b.size.x, band, 0.02f), stripes);
+                back.sharedMaterial = front.sharedMaterial;
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    var side = Strip(root, new Vector3(b.center.x + s * (b.extents.x + 0.012f), top - band / 2f, b.center.z), new Vector3(0.02f, band, len), stripes);
+                    side.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(len / 0.6f, 1f), 0.35f, false);
+                }
 
                 // Concrete piers down into the sea, with a foam ring where they meet the water.
-                float bottom = b.min.y, seaY = -5f;
+                float bottom = b.min.y - skirt, seaY = -5f;
                 if (bottom > seaY + 0.3f)
                 {
-                    int rows = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
+                    int rows = Mathf.Max(1, Mathf.RoundToInt(len / 5f));
                     for (int i = 0; i < rows; i++)
                         foreach (float s in new[] { -1f, 1f })
                         {
                             float z = b.min.z + len * (i + 0.5f) / rows;
                             float h = bottom - seaY;
-                            var pier = Look.Prop(root, PrimitiveType.Cylinder, new Vector3(b.center.x + s * (b.extents.x - 0.45f), seaY + h / 2f, z),
-                                                 new Vector3(0.55f, h / 2f, 0.55f), new Color(0.70f, 0.70f, 0.68f));
+                            var pier = Look.Prop(root, PrimitiveType.Cube, new Vector3(b.center.x + s * (b.extents.x - 0.6f), seaY + h / 2f, z),
+                                                 new Vector3(0.9f, h, 0.9f), new Color(0.70f, 0.70f, 0.68f));
                             pier.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                            Look.Prop(root, PrimitiveType.Cylinder, new Vector3(pier.transform.position.x, seaY + 0.02f, z), new Vector3(1.0f, 0.01f, 1.0f), new Color(0.92f, 0.97f, 1f));
+                            Look.Prop(root, PrimitiveType.Cylinder, new Vector3(pier.transform.position.x, seaY + 0.02f, z), new Vector3(1.9f, 0.01f, 1.9f), new Color(0.92f, 0.97f, 1f));
                         }
                 }
 
-                // Chevrons down the middle of longer decks.
+                // Big yellow chevrons down the middle pointing the way (solid strips, so they
+                // show at any angle), about half the deck width like the mockups.
                 if (len >= 1.4f)
                 {
-                    var chev = Textures.Mat("chevron", Textures.Chevron(), Vector2.one, 0.3f, true);
-                    int n = Mathf.Max(1, Mathf.FloorToInt((len - 0.4f) / 2.6f));
-                    float size = Mathf.Min(1.6f, len * 0.85f);
+                    var yellow = Textures.Gloss(new Color(1f, 0.80f, 0.08f), 0.45f);
+                    int n = Mathf.Max(1, Mathf.FloorToInt(len / 2.4f));
+                    float arm = Mathf.Min(1.05f, len * 0.4f);
                     for (int i = 0; i < n; i++)
                     {
                         float z = b.min.z + (len / n) * (i + 0.5f);
-                        var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                        Object.DestroyImmediate(q.GetComponent<Collider>());
-                        q.name = "Chevron";
-                        q.transform.SetParent(root, false);
-                        q.transform.position = new Vector3(b.center.x, top + 0.008f, z);
-                        q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // lies flat, texture "up" = +Z (forward)
-                        q.transform.localScale = new Vector3(size, size, 1f);
-                        var r = q.GetComponent<Renderer>();
-                        r.sharedMaterial = chev;
-                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        foreach (float s in new[] { -1f, 1f })
+                        {
+                            // Each half of the ">" runs from the tip (centre, ahead) back to the side.
+                            var rot = Quaternion.Euler(0f, s * 45f, 0f);
+                            var pos = new Vector3(b.center.x + s * arm * 0.35f, top + 0.006f, z - arm * 0.35f);
+                            var c = Look.Prop(root, PrimitiveType.Cube, pos, new Vector3(0.32f, 0.012f, arm), Color.white, rot);
+                            var r = c.GetComponent<Renderer>();
+                            r.sharedMaterial = yellow;
+                            r.shadowCastingMode = ShadowCastingMode.Off;
+                        }
                     }
                 }
             }

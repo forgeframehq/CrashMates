@@ -23,7 +23,7 @@ namespace CrashMates
         static readonly Color Pole = new Color(0.25f, 0.26f, 0.30f);
         static readonly Color Cone = new Color(1f, 0.42f, 0.12f);
 
-        static readonly Color Sea = new Color(0.08f, 0.48f, 0.74f);
+        static readonly Color Sea = new Color(0.04f, 0.42f, 0.62f);
         static readonly Color SeaFar = new Color(0.20f, 0.62f, 0.85f);
         static readonly Color Foam = new Color(0.92f, 0.97f, 1f);
         static readonly Color Concrete = new Color(0.72f, 0.72f, 0.70f);
@@ -40,7 +40,7 @@ namespace CrashMates
 
             // Sea: a near, glossy layer and a lighter far layer toward the horizon.
             var sea = Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.5f, 300f), new Vector3(1400f, 1f, 1200f), Sea);
-            sea.GetComponent<Renderer>().sharedMaterial = Textures.Sea(Sea, 160f);
+            sea.GetComponent<Renderer>().sharedMaterial = Textures.Sea(Sea, 40f);
             sea.isStatic = false;   // its ripple map scrolls
             sea.AddComponent<SeaScroll>();
             sea.GetComponent<Renderer>().receiveShadows = true;
@@ -50,7 +50,8 @@ namespace CrashMates
                 Shape(root, PrimitiveType.Cylinder, new Vector3(R(-60f, 60f), seaY + 0.01f, R(-20f, 140f)), new Vector3(R(0.8f, 2.5f), 0.01f, R(0.4f, 1.2f)), Foam);
 
             // Islands on the horizon, one with a rock arch.
-            Island(root, new Vector3(-120f, seaY, 210f), 60f, 26f, true, R);
+            // The landmark: one big rocky island with an arch, near enough to read (the mockups).
+            Island(root, new Vector3(-85f, seaY, 165f), 90f, 38f, true, R);
             Island(root, new Vector3(140f, seaY, 260f), 45f, 18f, false, R);
             Island(root, new Vector3(40f, seaY, 340f), 30f, 12f, false, R);
             Island(root, new Vector3(-220f, seaY, 330f), 50f, 20f, false, R);
@@ -64,20 +65,39 @@ namespace CrashMates
             }
 
             // Cranes standing in the sea beside the course.
+            // Meshy props (glossy toy look) live under their own root: their meshes aren't
+            // readable, so they stay out of the static batch below.
+            var props = new GameObject("Backdrop Props").transform;
             // Jibs point away from the course so nothing hangs over the camera (Sudhi's photo).
-            Crane(root, new Vector3(34f, seaY, 58f), 30f, 40f);
-            Crane(root, new Vector3(-36f, seaY, 92f), 26f, 310f);
-            Crane(root, new Vector3(44f, seaY, 140f), 34f, 60f);
+            CraneAt(root, props, new Vector3(34f, seaY, 58f), 30f, 40f);
+            CraneAt(root, props, new Vector3(-36f, seaY, 92f), 26f, 310f);
+            CraneAt(root, props, new Vector3(44f, seaY, 140f), 34f, 60f);
 
-            // Floodlights and banners along both sides, clear of the camera corridor.
+            // A few chunky floodlight towers and banners along both sides, well clear of the camera.
             for (float z = 14f; z < 96f; z += 28f)
-                foreach (float s in new[] { -1f, 1f })
+                foreach (float sd in new[] { -1f, 1f })
                 {
-                    float x = s * 17f, zz = z + (s > 0 ? 14f : 0f);
-                    Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.5f, zz), new Vector3(1.4f, 0.5f, 1.4f), Concrete);
-                    Floodlight(root, new Vector3(x, seaY + 1f, zz), 9f);
-                    BannerPole(root, new Vector3(x - s * 1.6f, seaY + 1f, zz + 2f));
+                    float x = sd * 17f, zz = z + (sd > 0 ? 14f : 0f);
+                    Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.5f, zz), new Vector3(2.2f, 0.5f, 2.2f), Concrete);
+                    Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.02f, zz), new Vector3(3.4f, 0.01f, 3.4f), Foam);
+                    var face = Quaternion.Euler(0f, sd > 0 ? -90f : 90f, 0f);   // lamps turned toward the course
+                    if (Look.Meshy("Floodlight", props, new Vector3(x, seaY + 1f, zz), face, 5f) == null)
+                        Floodlight(root, new Vector3(x, seaY + 1f, zz), 9f);
+                    Vector3 bp = new Vector3(x - sd * 2.4f, seaY + 1f, zz + 3f);
+                    Shape(root, PrimitiveType.Cylinder, new Vector3(bp.x, seaY + 0.5f, bp.z), new Vector3(1.2f, 0.5f, 1.2f), Concrete);
+                    if (Look.Meshy("CrashBanner", props, bp, face, 2.4f) == null)
+                        BannerPole(root, bp);
                 }
+
+            // Buoys and barrels bobbing in the water near the course.
+            for (int i = 0; i < 14; i++)
+            {
+                float sd = i % 2 == 0 ? -1f : 1f;
+                var p = new Vector3(sd * R(7f, 14f), seaY - 0.3f, R(4f, 92f));
+                var rot = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
+                var b = Look.Meshy(i % 3 == 0 ? "Barrel" : "Buoy", props, p, rot, i % 3 == 0 ? 0.8f : 1.1f);
+                if (b != null) b.AddComponent<Bob>().phase = i * 0.7f;
+            }
 
             StaticBatchingUtility.Combine(root.gameObject);
         }
@@ -124,6 +144,15 @@ namespace CrashMates
             return go;
         }
 
+        static void CraneAt(Transform root, Transform props, Vector3 foot, float height, float yaw)
+        {
+            Shape(root, PrimitiveType.Cylinder, foot + Vector3.up * 0.5f, new Vector3(6f, 1f, 6f), Concrete);
+            Shape(root, PrimitiveType.Cylinder, foot + Vector3.up * 0.02f, new Vector3(8f, 0.01f, 8f), Foam);
+            // The Meshy wrecking crane's boom points +X; turn it to the requested yaw.
+            if (Look.Meshy("WreckingCrane", props, foot + Vector3.up * 1f, Quaternion.Euler(0f, yaw - 90f, 0f), height / 1.9f) == null)
+                Crane(root, foot, height, yaw);
+        }
+
         static void Crane(Transform root, Vector3 foot, float height, float yaw)
         {
             var rot = Quaternion.Euler(0f, yaw, 0f);
@@ -160,6 +189,20 @@ namespace CrashMates
                 bulb.GetComponent<Renderer>().sharedMaterial = Look.Glow(Lamp, 5f);
             }
             head.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
+    }
+
+    /// <summary>Gentle bob and sway for things floating in the sea.</summary>
+    public class Bob : MonoBehaviour
+    {
+        public float phase;
+        Vector3 basePos; Quaternion baseRot;
+        void Start() { basePos = transform.position; baseRot = transform.rotation; }
+        void Update()
+        {
+            float t = Time.time * 1.3f + phase;
+            transform.position = basePos + Vector3.up * Mathf.Sin(t) * 0.18f;
+            transform.rotation = baseRot * Quaternion.Euler(Mathf.Sin(t * 0.8f) * 6f, 0f, Mathf.Cos(t * 0.7f) * 6f);
         }
     }
 }

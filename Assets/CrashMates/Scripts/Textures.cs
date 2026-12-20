@@ -110,15 +110,15 @@ namespace CrashMates
                 h += Mathf.Sin((x * 3f + y * 1f) * t) * 0.50f;
                 h += Mathf.Sin((x * -2f + y * 5f) * t + 1.3f) * 0.35f;
                 h += Mathf.Sin((x * 7f + y * -4f) * t + 2.1f) * 0.20f;
-                h += Mathf.Sin((x * 11f + y * 9f) * t + 0.4f) * 0.12f;
-                h += Mathf.Sin((x * -13f + y * 17f) * t + 4.0f) * 0.08f;
+                h += Mathf.Sin((x * 11f + y * 9f) * t + 0.4f) * 0.04f;
+                
                 return h;
             }
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
-                    float dx = (H(x + 1, y) - H(x - 1, y)) * 6f, dy = (H(x, y + 1) - H(x, y - 1)) * 6f;
+                    float dx = (H(x + 1, y) - H(x - 1, y)) * 9f, dy = (H(x, y + 1) - H(x, y - 1)) * 9f;
                     var v = new Vector3(-dx, -dy, 1f).normalized;
                     px[y * n + x] = new Color32((byte)((v.x * 0.5f + 0.5f) * 255), (byte)((v.y * 0.5f + 0.5f) * 255), (byte)((v.z * 0.5f + 0.5f) * 255), 255);
                 }
@@ -137,7 +137,7 @@ namespace CrashMates
                 m.SetTexture("_BumpMap", WaveNormals());
                 m.SetTextureScale("_BumpMap", new Vector2(tiling, tiling));
                 m.SetTextureScale("_BaseMap", new Vector2(tiling, tiling));
-                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.55f);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.4f);
                 m.EnableKeyword("_NORMALMAP");
             }
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.05f);

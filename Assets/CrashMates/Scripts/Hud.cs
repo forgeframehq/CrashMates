@@ -32,7 +32,7 @@ namespace CrashMates
 
         public static Hud Create()
         {
-            var go = new GameObject("HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            var go = new GameObject("HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 10;
@@ -88,6 +88,8 @@ namespace CrashMates
             swap.text = "SWAP SIDES  (X / Tab)";
             var start = Panel(jp, new Vector2(0.66f, 0.03f), new Vector2(0.98f, 0.15f));
             start.color = new Color(1f, 0.80f, 0.10f);
+            Clickable(start, () => StartClicked = true);
+            Clickable(swapBox, () => SwapClicked = true);
             lobbyStart = MakeText(start.transform, "Start", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 56, TextAnchor.MiddleCenter);
             lobbyStart.fontStyle = FontStyle.BoldAndItalic;
             lobbyStart.color = new Color(0.05f, 0.07f, 0.15f);
@@ -139,6 +141,19 @@ namespace CrashMates
             rt.SetParent(safe, false);
             Stretch(rt, Vector2.zero, Vector2.one);
             return go;
+        }
+
+        /// <summary>Lobby buttons the mouse can click too (START GAME, SWAP SIDES); GameFlow reads
+        /// and clears these flags.</summary>
+        public bool StartClicked, SwapClicked;
+
+        static void Clickable(Image img, System.Action onClick)
+        {
+            img.raycastTarget = true;
+            var b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => onClick());
         }
 
         Image Panel(Transform parent, Vector2 min, Vector2 max)

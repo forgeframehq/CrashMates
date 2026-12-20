@@ -25,6 +25,8 @@ namespace CrashMates
             public float moverLength;     // sweeper arm length
             public bool open = true;      // lever sections: has the gate opened?
             internal HingeJoint lever;
+            internal Vector3 leverPos;
+            internal Quaternion leverRot;
             internal Transform gate;
             internal Vector3 gateClosed;
             internal float gateT;
@@ -259,6 +261,8 @@ namespace CrashMates
             for (int k = -1; k <= 1; k += 2)
                 Look.Box(transform, "GatePost", new Vector3(k * (W / 2f + 0.15f), y + 2f, gz), new Vector3(0.3f, 4f, 0.5f), Look.Metal);
             s.lever = hinge;
+            s.leverPos = handle.transform.position;
+            s.leverRot = handle.transform.rotation;
             s.gate = gate;
             s.gateClosed = gate.position;
             s.open = false;
@@ -442,6 +446,8 @@ namespace CrashMates
                 {
                     s.lever.useSpring = true;
                     var rb = s.lever.GetComponent<Rigidbody>();
+                    rb.position = s.leverPos; rb.rotation = s.leverRot;   // upright again, or the gate re-opens at GO
+                    s.lever.transform.SetPositionAndRotation(s.leverPos, s.leverRot);
                     rb.linearVelocity = Vector3.zero;
                     rb.angularVelocity = Vector3.zero;
                 }

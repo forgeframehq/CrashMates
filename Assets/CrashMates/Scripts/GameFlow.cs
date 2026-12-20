@@ -267,6 +267,9 @@ namespace CrashMates
                 foreach (var pad in Gamepad.all) back |= pad.buttonEast.wasPressedThisFrame;
                 if (back && !Bot.Wanted()) { EnterMenu(false); return; }
             }
+            bool clickStart = hud.StartClicked, clickSwap = hud.SwapClicked;
+            hud.StartClicked = hud.SwapClicked = false;
+            if (seats.Count > 0 && clickStart) { EnterCountdown(); return; }
             if (seats.Count > 0 && Time.time - joinedAt > 0.25f)
                 foreach (var s in seats)
                     if (s.ConfirmPressed()) { EnterCountdown(); return; }
@@ -275,6 +278,7 @@ namespace CrashMates
             var kbd = Keyboard.current;
             bool swapPressed = kbd != null && kbd.tabKey.wasPressedThisFrame;
             foreach (var s in seats) swapPressed |= s.kind == DeviceKind.Gamepad && s.pad != null && s.pad.buttonWest.wasPressedThisFrame;
+            swapPressed |= clickSwap;
             if (swapPressed && seats.Count >= 2) { swapped = !swapped; RefreshSlots(); }
 
             // Chaos: LB / RB (or [ and ]) rolls a new random course.

@@ -101,5 +101,21 @@ namespace CrashMates
             Paint(go, c);
             return go;
         }
+
+        /// <summary>
+        /// A Meshy model from Resources/Meshy/&lt;name&gt;/&lt;name&gt; (pivot bottom centre, front +Z,
+        /// longest side ~1.9 m). Returns null when the model isn't there, so callers keep a
+        /// primitive fallback. Visual only: colliders are stripped.
+        /// </summary>
+        public static GameObject Meshy(string name, Transform parent, Vector3 pos, Quaternion rot, float scale)
+        {
+            var src = Resources.Load<GameObject>("Meshy/" + name + "/" + name);
+            if (src == null) return null;
+            var go = Object.Instantiate(src, pos, rot, parent);
+            go.name = name;
+            go.transform.localScale = Vector3.one * scale;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            return go;
+        }
     }
 }
