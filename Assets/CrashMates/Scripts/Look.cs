@@ -166,5 +166,18 @@ namespace CrashMates
             go.transform.localScale *= scale;
             Object.Destroy(go, 5f);
         }
+
+        /// <summary>A CC0 model from Resources/ThirdParty/&lt;path&gt; (Kenney, Quaternius), visual only.
+        /// Null when missing so callers can skip it.</summary>
+        public static GameObject Model(string path, Transform parent, Vector3 pos, Quaternion rot, float scale)
+        {
+            var src = Resources.Load<GameObject>("ThirdParty/" + path);
+            if (src == null) return null;
+            var go = Object.Instantiate(src, pos, rot, parent);
+            go.transform.localScale = Vector3.one * scale;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
     }
 }

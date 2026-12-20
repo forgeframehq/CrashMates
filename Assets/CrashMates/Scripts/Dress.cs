@@ -15,6 +15,7 @@ namespace CrashMates
             var stripes = Textures.Mat("stripes", Textures.Stripes(), Vector2.one, 0.35f, false);
             var root = new GameObject("Dressing").transform;
             root.SetParent(course, false);   // goes away with the course when a new one is built
+            Extras(course, root);
             foreach (var box in course.GetComponentsInChildren<BoxCollider>())
             {
                 if (box.attachedRigidbody != null || box.isTrigger) continue;
@@ -85,6 +86,29 @@ namespace CrashMates
                     }
                 }
             }
+        }
+
+        /// <summary>Course-level dressing: the round Kenney finish arch over the line (replacing the
+        /// plain box arch) and orange cones at the start.</summary>
+        static void Extras(Transform course, Transform root)
+        {
+            var c = course.GetComponent<CrashMates.Course>();
+            if (c == null) return;
+            float y = 0f;
+            foreach (var t in course.GetComponentsInChildren<Transform>())
+                if (t.name == "FinishLine") { y = t.position.y; break; }
+            var arch = Look.Model("KenneyWatercraft/gate-finish", root, new Vector3(0f, y - 0.01f, c.finishZ), Quaternion.identity, 0.72f);
+            if (arch != null)
+                foreach (var t in course.GetComponentsInChildren<Transform>())
+                    if (t.name == "ArchPost" || t.name == "ArchTop")
+                    {
+                        var r = t.GetComponent<Renderer>();
+                        if (r != null) r.enabled = false;
+                    }
+            // Racing pylons at the start deck corners (pylon pivot is centred).
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float z in new[] { 1.0f, 8.5f })
+                    Look.Model("KenneyRacing/pylon", root, new Vector3(s * (CrashMates.Course.W / 2f - 0.35f), 0f, z), Quaternion.identity, 0.5f);
         }
 
         static Renderer Strip(Transform root, Vector3 pos, Vector3 size, Material m)

@@ -114,6 +114,34 @@ namespace CrashMates
                         BannerPole(root, bp);
                 }
 
+            // CC0 dressing: palms, trees and rocks on the landmark island, a lighthouse, boats.
+            {
+                Vector3 c = new Vector3(-85f, seaY, 165f);
+                float w = 90f, h = 38f;
+                string[] trees = { "KenneyPirate/palm-detailed-straight", "KenneyPirate/palm-detailed-bend", "QuaterniusNature/CommonTree_1", "KenneyPirate/palm-bend", "QuaterniusNature/CommonTree_3" };
+                for (int i = 0; i < 16; i++)
+                {
+                    var p = c + new Vector3(R(-w * 0.32f, w * 0.32f), h * R(1.05f, 1.15f), R(-w * 0.12f, w * 0.12f));
+                    Look.Model(trees[i % trees.Length], props, p, Quaternion.Euler(0f, R(0f, 360f), 0f), R(2.2f, 3.2f));
+                }
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = R(0f, 360f) * Mathf.Deg2Rad;
+                    var p = c + new Vector3(Mathf.Cos(ang) * w * 0.52f, -0.6f, Mathf.Sin(ang) * w * 0.32f);
+                    Look.Model(i % 2 == 0 ? "KenneyPirate/rocks-sand-a" : "KenneyPirate/rocks-a", props, p, Quaternion.Euler(0f, R(0f, 360f), 0f), R(2.5f, 4f));
+                }
+                Look.Model("KenneyPirate/tower-complete-small", props, new Vector3(40f, seaY + 12f * 1.1f, 340f), Quaternion.identity, 3f);
+                string[] boats = { "KenneyWatercraft/boat-sail-a", "KenneyWatercraft/boat-speed-a", "KenneyWatercraft/boat-fishing-small", "KenneyWatercraft/boat-tug-a" };
+                for (int i = 0; i < 6; i++)
+                {
+                    float sd = i % 2 == 0 ? -1f : 1f;
+                    var b = Look.Model(boats[i % boats.Length], props, new Vector3(sd * R(28f, 70f), seaY - 0.2f, R(30f, 200f)), Quaternion.Euler(0f, R(0f, 360f), 0f), R(2f, 3f));
+                    if (b != null) b.AddComponent<Bob>().phase = i * 1.1f;
+                }
+                var ship = Look.Model("KenneyWatercraft/ship-small", props, new Vector3(70f, seaY - 0.5f, 230f), Quaternion.Euler(0f, 70f, 0f), 2.5f);
+                if (ship != null) ship.AddComponent<Bob>().phase = 2f;
+            }
+
             // Buoys and barrels bobbing in the water near the course.
             for (int i = 0; i < 14; i++)
             {
