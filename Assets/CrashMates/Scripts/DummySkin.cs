@@ -36,7 +36,14 @@ namespace CrashMates
         static readonly Dictionary<string, string>[] BoneMaps =
         {
             new Dictionary<string, string>(),
-            new Dictionary<string, string>(),   // StickMan: fill from its rig, e.g. { "B-hips", "Hips" }
+            new Dictionary<string, string>   // StickMan (PolyOne "Free Pack - Stick Man", Mixamo-style rig)
+            {
+                { "B-hips", "Root" }, { "B-spine", "Spine" }, { "B-chest", "Spine2" }, { "B-neck", "Neck" }, { "B-head", "Head" },
+                { "B-upperArm.L", "LeftArm" }, { "B-forearm.L", "LeftForeArm" }, { "B-hand.L", "LeftHand" },
+                { "B-upperArm.R", "RightArm" }, { "B-forearm.R", "RightForeArm" }, { "B-hand.R", "RightHand" },
+                { "B-thigh.L", "LeftUpLeg" }, { "B-shin.L", "LeftLeg" }, { "B-foot.L", "LeftFoot" },
+                { "B-thigh.R", "RightUpLeg" }, { "B-shin.R", "RightLeg" }, { "B-foot.R", "RightFoot" },
+            },
         };
         int character;
         string Map(string ours) => BoneMaps[character].TryGetValue(ours, out var theirs) ? theirs : ours;
@@ -109,7 +116,7 @@ namespace CrashMates
             if (alignDown)
             {
                 Transform child = null;
-                foreach (Transform c in bone) if (c.name.StartsWith("B-") && !c.name.Contains("Prop")) { child = c; break; }
+                foreach (Transform c in bone) if ((c.name.StartsWith("B-") || character != 0) && !c.name.Contains("Prop") && !c.name.EndsWith("_End")) { child = c; break; }
                 if (child != null)
                 {
                     Vector3 dir = (child.position - bone.position).normalized;
@@ -137,7 +144,9 @@ namespace CrashMates
 
         static Group GroupOf(string bone)
         {
-            if (bone.Contains("shoulder")) return Group.Body;
+            if (bone.Contains("shoulder") || bone.Contains("Shoulder")) return Group.Body;
+            if (bone.StartsWith("Left")) return Group.Left;      // stick man rig: LeftArm, LeftUpLeg...
+            if (bone.StartsWith("Right")) return Group.Right;
             if (bone.EndsWith(".L") || bone.Contains(".L.") || bone.Contains("_L")) return Group.Left;
             if (bone.EndsWith(".R") || bone.Contains(".R.") || bone.Contains("_R")) return Group.Right;
             return Group.Body;

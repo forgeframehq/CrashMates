@@ -38,6 +38,11 @@ namespace CrashMates.EditorTools
             ("Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Texts/CFXR _BOING_.prefab", "FX/Boing.prefab"),
             ("Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Liquids/CFXR Water Ripples.prefab", "FX/Ripples.prefab"),
             ("Assets/Kevin Iglesias/Human Character Dummy/Prefabs/HumanDummy_M White.prefab", "HumanDummy/HumanDummy.prefab"),
+            ("Assets/PolyOne/Free Stickman/Prefabs/Free Pack - Stick Man.prefab", "StickMan/StickMan.prefab"),
+            ("Assets/Belevich/Hyper casual mobile GUI/Sprites/buttons.png", "GUI/buttons.png"),
+            ("Assets/Belevich/Hyper casual mobile GUI/Sprites/popups.png", "GUI/popups.png"),
+            ("Assets/Belevich/Hyper casual mobile GUI/Sprites/icons.png", "GUI/icons.png"),
+            ("Assets/Belevich/Hyper casual mobile GUI/Sprites/additional controls.png", "GUI/controls.png"),
         };
 
         static string Find(string wanted)
@@ -84,7 +89,7 @@ namespace CrashMates.EditorTools
                 AssetDatabase.CopyAsset(from, to);
             }
             // Read/Write on the dummy model so it can be recoloured from code.
-            foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Kevin Iglesias" }))
+            foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Kevin Iglesias", "Assets/PolyOne/Free Stickman" }))
             {
                 var mi = (ModelImporter)AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g));
                 if (!mi.isReadable) { mi.isReadable = true; mi.SaveAndReimport(); }
@@ -115,8 +120,10 @@ namespace CrashMates.EditorTools
 
             // Human Dummy rig.
             sb.AppendLine();
-            sb.AppendLine("== Human Dummy");
-            var dummy = AssetDatabase.LoadAssetAtPath<GameObject>(Dst + "/HumanDummy/HumanDummy.prefab");
+            foreach (var rig in new[] { "HumanDummy/HumanDummy.prefab", "StickMan/StickMan.prefab" })
+            {
+            sb.AppendLine("== " + rig);
+            var dummy = AssetDatabase.LoadAssetAtPath<GameObject>(Dst + "/" + rig);
             if (dummy != null)
             {
                 var inst = (GameObject)Object.Instantiate(dummy);
@@ -150,6 +157,16 @@ namespace CrashMates.EditorTools
                 void Walk(Transform t, int d) { sb.AppendLine(new string(' ', 2 + d * 2) + t.name); foreach (Transform c in t) Walk(c, d + 1); }
                 Walk(inst.transform, 0);
                 Object.DestroyImmediate(inst);
+            }
+            }
+            // GUI sprite sheets: list the sliced sprites (name, rect, border) so code can pick them.
+            sb.AppendLine();
+            sb.AppendLine("== GUI sprites");
+            foreach (var sheet in new[] { "buttons", "popups", "icons", "controls" })
+            {
+                var sprites = AssetDatabase.LoadAllAssetsAtPath(Dst + "/GUI/" + sheet + ".png").OfType<Sprite>().ToList();
+                sb.AppendLine($"  {sheet}: {sprites.Count} sprites");
+                foreach (var s in sprites) sb.AppendLine($"    {s.name}  rect {s.rect.x:F0},{s.rect.y:F0} {s.rect.width:F0}x{s.rect.height:F0}  border {s.border}");
             }
             File.WriteAllText(Path.Combine(Application.dataPath, "..", "Logs", "assetstore-report.txt"), sb.ToString());
             Debug.Log("Asset Store report written");
