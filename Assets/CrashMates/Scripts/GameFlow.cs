@@ -618,7 +618,7 @@ namespace CrashMates
                     seat?.Rumble(0.35f, 0.6f, 0.08f);
                     Audio.Blip("perfect");
                     // Combo: both players nailing it in a row.
-                    if (walk.streak > 0 && walk.streak % 8 == 0) { Flash($"PERFECT COMBO x{walk.streak}!"); Audio.Blip("combo", 0.7f); Look.Fx("Stars", dummy.Center); }
+                    if (walk.streak > 0 && walk.streak % 8 == 0) { if (seq == null || seq.Done) Flash($"PERFECT COMBO x{walk.streak}!"); Audio.Blip("combo", 0.7f); Look.Fx("Stars", dummy.Center); }
                     break;
                 case "GOOD": seat?.Rumble(0.25f, 0.4f, 0.07f); Audio.Blip("good", 0.4f); break;
                 case "WOBBLY": case "WAIT!": seat?.Rumble(0.6f, 0.2f, 0.14f); break;
