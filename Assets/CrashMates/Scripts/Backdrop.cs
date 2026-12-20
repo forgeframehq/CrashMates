@@ -73,8 +73,8 @@ namespace CrashMates
                     var src = Look.Store<GameObject>("Rocks/Rock" + (1 + i % 10).ToString("00"));
                     if (src == null) continue;
                     float sd = i % 2 == 0 ? -1f : 1f;
-                    var go = Object.Instantiate(src, new Vector3(sd * R(9f, 20f), seaY - 0.3f, R(0f, 100f)), Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
-                    go.transform.localScale *= R(3f, 6f);
+                    var go = Object.Instantiate(src, new Vector3(sd * R(16f, 32f), seaY - 0.3f, R(24f, 110f)), Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
+                    go.transform.localScale *= R(2f, 4f);   // well clear of the start and the camera
                 }
             }
             Island(root, new Vector3(140f, seaY, 260f), 45f, 18f, false, R);
@@ -94,9 +94,8 @@ namespace CrashMates
             // readable, so they stay out of the static batch below.
             var props = new GameObject("Backdrop Props").transform;
             // Jibs point away from the course so nothing hangs over the camera (Sudhi's photo).
-            CraneAt(root, props, new Vector3(34f, seaY, 58f), 30f, 40f);
-            CraneAt(root, props, new Vector3(-36f, seaY, 92f), 26f, 310f);
-            CraneAt(root, props, new Vector3(44f, seaY, 140f), 34f, 60f);
+            CraneAt(root, props, new Vector3(52f, seaY, 70f), 30f, 40f);
+            CraneAt(root, props, new Vector3(-60f, seaY, 120f), 28f, 310f);
 
             // A few chunky floodlight towers and banners along both sides, well clear of the camera.
             for (float z = 14f; z < 96f; z += 28f)
