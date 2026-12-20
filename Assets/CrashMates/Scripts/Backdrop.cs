@@ -70,10 +70,10 @@ namespace CrashMates
             Crane(root, new Vector3(44f, seaY, 140f), 34f, 60f);
 
             // Floodlights and banners along both sides, clear of the camera corridor.
-            for (float z = 14f; z < 96f; z += 14f)
+            for (float z = 14f; z < 96f; z += 28f)
                 foreach (float s in new[] { -1f, 1f })
                 {
-                    float x = s * 13f, zz = z + (s > 0 ? 7f : 0f);
+                    float x = s * 17f, zz = z + (s > 0 ? 14f : 0f);
                     Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.5f, zz), new Vector3(1.4f, 0.5f, 1.4f), Concrete);
                     Floodlight(root, new Vector3(x, seaY + 1f, zz), 9f);
                     BannerPole(root, new Vector3(x - s * 1.6f, seaY + 1f, zz + 2f));
