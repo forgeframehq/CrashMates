@@ -331,6 +331,16 @@ namespace CrashMates
                 if (toggle) { buddyOn = !buddyOn; if (!buddyOn) swapped = false; RefreshSlots(); }
             }
 
+            // Character: C on the keyboard or D-pad left/right (crash test dummy by default, stick man as the other choice).
+            bool charPressed = kbd != null && kbd.cKey.wasPressedThisFrame;
+            foreach (var s in seats) charPressed |= s.kind == DeviceKind.Gamepad && s.pad != null && (s.pad.dpad.left.wasPressedThisFrame || s.pad.dpad.right.wasPressedThisFrame);
+            if (charPressed && seats.Count > 0)
+            {
+                int next = (DummySkin.Character + 1) % DummySkin.Names.Length;
+                if (dummy.SetCharacter(next)) RefreshSlots();
+                else Flash(DummySkin.Names[next] + " isn't installed in this build");
+            }
+
             // Chaos: LB / RB (or [ and ]) rolls a new random course.
             int dir = 0;
             foreach (var s in seats)
@@ -423,7 +433,8 @@ namespace CrashMates
             }
             dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
             string start = seats.Count == 0 ? "JOIN TO START" : WithBuddy ? "START WITH AI  (A)" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
-            hud.SetLobby(ModeName(mode), courseLabel + (mode == GameMode.Chaos ? "   (LB / RB: reroll)" : ""), start);
+            string who = $"   ·   {DummySkin.Names[DummySkin.Character]}  ({K("D-PAD", "C")}: change)";
+            hud.SetLobby(ModeName(mode), courseLabel + (mode == GameMode.Chaos ? "   (LB / RB: reroll)" : "") + who, start);
             hud.sub.text = "";
         }
 
@@ -603,9 +614,15 @@ namespace CrashMates
             if (state == State.Race && (word == "PERFECT" || word == "GOOD")) tutGood++;
             switch (word)
             {
-                case "PERFECT": seat?.Rumble(0.35f, 0.6f, 0.08f); break;
-                case "GOOD": seat?.Rumble(0.25f, 0.4f, 0.07f); break;
-                case "WOBBLY": case "MISS": case "WAIT!": seat?.Rumble(0.6f, 0.2f, 0.14f); break;
+                case "PERFECT":
+                    seat?.Rumble(0.35f, 0.6f, 0.08f);
+                    Audio.Blip("perfect");
+                    // Combo: both players nailing it in a row.
+                    if (walk.streak > 0 && walk.streak % 8 == 0) { Flash($"PERFECT COMBO x{walk.streak}!"); Audio.Blip("combo", 0.7f); Look.Fx("Stars", dummy.Center); }
+                    break;
+                case "GOOD": seat?.Rumble(0.25f, 0.4f, 0.07f); Audio.Blip("good", 0.4f); break;
+                case "WOBBLY": case "WAIT!": seat?.Rumble(0.6f, 0.2f, 0.14f); break;
+                case "MISS": case "TOO LATE": case "MISSED": seat?.Rumble(0.8f, 0.3f, 0.2f); Audio.Blip("miss", 0.5f); break;
             }
         }
 

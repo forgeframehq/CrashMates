@@ -68,6 +68,7 @@ namespace CrashMates
         public bool soloBoth;              // one person driving both legs: STEP goes to whoever's turn it is
         public int aiSide;                 // -1 = AI drives the left bar, +1 = right, 0 = no AI
         public float aiSkill = 0.8f;
+        public bool onBeat = true;          // sweet spots land on the music's beat
 
         readonly Dummy d;
         int turn = -1;                     // -1 left, +1 right
@@ -119,6 +120,15 @@ namespace CrashMates
             b.start = now;
             b.speed = baseSpeed * (1f + 0.5f * flow);
             b.gap = Random.Range(0.42f, 0.66f);
+            // On the music's beat: the slider reaches the gap exactly on a beat. In sync you get a
+            // beat every step; off sync it waits for a later beat (slower).
+            float beat = Audio.BeatPeriod;
+            if (onBeat && beat > 0f && shape == MeterShape.Bar || onBeat && beat > 0f && shape == MeterShape.Zigzag)
+            {
+                float lead = flow > 0.6f ? 0.22f : flow > 0.3f ? 0.32f : 0.5f;
+                float dt = Audio.UntilBeat(lead);
+                if (dt > 0.15f) b.speed = Mathf.Clamp(b.gap / dt, 0.5f, 3f);
+            }
             b.aiPressAt = -1f;
             b.shape = shape;
         }

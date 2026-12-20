@@ -21,15 +21,41 @@ namespace CrashMates
         Material bodyMat, leftMat, rightMat, jointMat;
         SkinnedMeshRenderer smr;
 
-        public static DummySkin TryCreate(Dummy d, Vector3 feet, Color leftColor, Color rightColor)
+        /// <summary>Selectable characters (Sudhi 07:03Z: the crash test dummy is the default, the
+        /// stick man is another character players can choose). Same ragdoll, controls and limb colours.</summary>
+        public static readonly string[] Names = { "CRASH TEST DUMMY", "STICK MAN" };
+        static readonly string[] Paths = { "HumanDummy/HumanDummy", "StickMan/StickMan" };
+        public static int Character
         {
-            var src = Look.Store<GameObject>("HumanDummy/HumanDummy");
+            get => Mathf.Clamp(PlayerPrefs.GetInt("character", 0), 0, Names.Length - 1);
+            set { PlayerPrefs.SetInt("character", value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Bone names per character: our name -> that rig's bone name. The crash test dummy
+        /// uses ours as they are; the stick man's rig gets its own entries here.</summary>
+        static readonly Dictionary<string, string>[] BoneMaps =
+        {
+            new Dictionary<string, string>(),
+            new Dictionary<string, string>(),   // StickMan: fill from its rig, e.g. { "B-hips", "Hips" }
+        };
+        int character;
+        string Map(string ours) => BoneMaps[character].TryGetValue(ours, out var theirs) ? theirs : ours;
+
+        public static bool Available(int c) => c >= 0 && c < Paths.Length && Look.Store<GameObject>(Paths[c]) != null;
+
+        public static DummySkin TryCreate(Dummy d, Vector3 feet, Color leftColor, Color rightColor) =>
+            TryCreate(d, feet, leftColor, rightColor, Character);
+
+        public static DummySkin TryCreate(Dummy d, Vector3 feet, Color leftColor, Color rightColor, int character)
+        {
+            var src = Look.Store<GameObject>(Paths[Mathf.Clamp(character, 0, Paths.Length - 1)]);
             if (src == null) return null;
             var go = Instantiate(src, feet, Quaternion.identity, d.transform);
             go.name = "Skin";
             foreach (var an in go.GetComponentsInChildren<Animator>()) an.enabled = false;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
             var skin = go.AddComponent<DummySkin>();
+            skin.character = Mathf.Clamp(character, 0, Paths.Length - 1);
             if (!skin.Setup(d, leftColor, rightColor)) { Destroy(go); return null; }
             // Hide the primitive look (shells and the physics parts' own renderers).
             foreach (var r in d.GetComponentsInChildren<Renderer>(true))
@@ -46,7 +72,7 @@ namespace CrashMates
         bool Setup(Dummy d, Color leftColor, Color rightColor)
         {
             smr = GetComponentInChildren<SkinnedMeshRenderer>();
-            hips = Find(transform, "B-hips");
+            hips = Find(transform, Map("B-hips"));
             if (smr == null || hips == null || smr.sharedMesh == null || !smr.sharedMesh.isReadable) return false;
             smr.updateWhenOffscreen = true;
             smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -77,7 +103,7 @@ namespace CrashMates
 
         void Add(string boneName, Rigidbody a, Rigidbody b, float t, bool alignDown)
         {
-            var bone = Find(transform, boneName);
+            var bone = Find(transform, Map(boneName));
             if (bone == null || a == null) return;
             Quaternion rest = bone.rotation;
             if (alignDown)

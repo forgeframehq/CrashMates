@@ -613,6 +613,21 @@ namespace CrashMates
         DummyLook look;
         DummySkin skin;
 
+        /// <summary>Swap the character skin (lobby). False if that character's pack isn't in this build.</summary>
+        public bool SetCharacter(int c)
+        {
+            if (DummyLook.Blob || !DummySkin.Available(c)) return false;
+            if (skin != null) Destroy(skin.gameObject);
+            skin = null;
+            foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.name == "Look") r.enabled = true;
+            Vector3 feet = pelvis.position + Vector3.down * 0.97f;
+            var oldRot = transform.rotation;
+            skin = DummySkin.TryCreate(this, feet, Look.PlayerOne, Look.PlayerTwo, c);
+            if (skin == null) return false;
+            DummySkin.Character = c;
+            return true;
+        }
+
         public void SetBody(Color c) { if (look != null) look.SetBody(c); if (skin != null) skin.SetBody(c); }
 
         public void SetColors(Color leftColor, Color rightColor)
