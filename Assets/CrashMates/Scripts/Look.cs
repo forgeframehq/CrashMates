@@ -12,13 +12,13 @@ namespace CrashMates
         public static readonly Color PlayerTwo = new Color(1.00f, 0.50f, 0.10f);   // orange
         public static readonly Color DummyBody = new Color(0.96f, 0.84f, 0.25f);   // crash-test yellow
         public static readonly Color DummyDark = new Color(0.10f, 0.10f, 0.12f);
-        public static readonly Color Ground = new Color(0.55f, 0.60f, 0.66f);
-        public static readonly Color GroundAlt = new Color(0.47f, 0.52f, 0.58f);
+        public static readonly Color Ground = new Color(0.80f, 0.76f, 0.72f);     // warm concrete
+        public static readonly Color GroundAlt = new Color(0.70f, 0.66f, 0.63f);
         public static readonly Color Hazard = new Color(0.95f, 0.30f, 0.25f);
-        public static readonly Color Metal = new Color(0.78f, 0.80f, 0.84f);
-        public static readonly Color Wood = new Color(0.72f, 0.50f, 0.30f);
+        public static readonly Color Metal = new Color(1.00f, 0.74f, 0.08f);      // construction yellow steel
+        public static readonly Color Wood = new Color(0.86f, 0.55f, 0.28f);
         public static readonly Color Go = new Color(0.30f, 0.85f, 0.40f);
-        public static readonly Color Sky = new Color(0.55f, 0.75f, 0.95f);
+        public static readonly Color Sky = new Color(0.98f, 0.70f, 0.62f);        // sunset haze (fog)
         public static readonly Color White = new Color(0.95f, 0.95f, 0.95f);
 
         static Material baseMaterial;
@@ -30,6 +30,7 @@ namespace CrashMates
         {
             baseMaterial = null;
             cache.Clear();
+            glowCache.Clear();
         }
 
         public static Material Mat(Color c)
@@ -50,8 +51,23 @@ namespace CrashMates
             m = new Material(baseMaterial);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.3f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.42f);   // glossy toy plastic
             cache[c] = m;
+            return m;
+        }
+
+        static readonly Dictionary<Color, Material> glowCache = new Dictionary<Color, Material>();
+
+        /// <summary>Emissive material (floodlights, signs): bright enough for bloom to catch.</summary>
+        public static Material Glow(Color c, float intensity = 3f)
+        {
+            var key = c * intensity;
+            if (glowCache.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(Mat(c));
+            m.EnableKeyword("_EMISSION");
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", c * intensity);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            glowCache[key] = m;
             return m;
         }
 
