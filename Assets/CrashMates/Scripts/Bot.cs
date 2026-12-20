@@ -38,6 +38,7 @@ namespace CrashMates
         int hand;               // monkey bars: which hand reaches next
         float oneHandT;         // wall: time spent hanging on one hand
         bool letGo;             // monkey bars: the rear hand has been told to let go
+        float jumpT;            // time since the last jump press
 
         public void Init(GameFlow f, Dummy d, Course c)
         {
@@ -48,6 +49,9 @@ namespace CrashMates
             Directory.CreateDirectory(dir);
             logPath = Path.Combine(dir, "bot-run.txt");
             Log($"Bot started {System.DateTime.Now:u}. Two virtual gamepads added.");
+            var parts = new StringBuilder();
+            foreach (var s in course.sections) parts.Append($"{s.kind} {s.z0:F1}-{s.z1:F1}  ");
+            Log("Course: " + parts);
         }
 
         void OnDestroy()
@@ -89,6 +93,8 @@ namespace CrashMates
                     {
                         Log($"FINISHED run {runs + 1} in {flow.RaceTime:F1}s");
                         runs++;
+                        bestZ = 0f;             // a new lap starts back at the start
+                        lastProgressT = t;
                         Press(ref sa);
                     }
                     break;
@@ -124,17 +130,46 @@ namespace CrashMates
 
             Vector2 legL = Vector2.zero, legR = Vector2.zero, armL = Vector2.zero, armR = Vector2.zero;
             bool grabL = false, grabR = false, jump = false;
+            jumpT += Time.deltaTime;
 
-            bool atGap = p.z > 16.9f && p.z < 18.2f && p.y > 0.9f;
-            bool atWall = p.z > 24.6f && p.z < 26.05f && p.y < 2.6f;   // past 26.05 we are on top
-            bool atBars = p.z > 33.3f && p.z < 39.8f;
-            bool atLever = p.z > 42.0f && p.z < 44.2f && !course.GateOpen;
+            // What to do comes from the section we're in (and where we are inside it), so the bot can
+            // run any layout. Positions are relative to the section's obstacle (keyZ0/keyZ1) and deck.
+            var sec = course.SectionAt(p.z);
+            var kind = sec.kind;
+            float k0 = sec.keyZ0, k1 = sec.keyZ1, deck = sec.entryY;
+            bool atGap = kind == Course.SectionKind.Gap && p.z > k0 - 1.1f && p.z < k0 + 0.2f && p.y > deck + 0.3f;
+            bool atWall = kind == Course.SectionKind.Wall && p.z > k0 - 1.4f && p.z < k0 + 0.05f && p.y < deck + 2.0f;   // past the face we are on top
+            // The bars hang from the end of their section's run-up and the landing is the start of the next
+            // one, so look at the previous section too while we're just past the pit.
+            if (kind != Course.SectionKind.MonkeyBars)
+            {
+                int i = course.sections.IndexOf(sec);
+                if (i > 0 && course.sections[i - 1].kind == Course.SectionKind.MonkeyBars && p.z < course.sections[i - 1].keyZ1 + 2.1f)
+                { sec = course.sections[i - 1]; kind = sec.kind; k0 = sec.keyZ0; k1 = sec.keyZ1; deck = sec.entryY; }
+            }
+            bool atBars = kind == Course.SectionKind.MonkeyBars && p.z > k0 - 0.7f && p.z < k1 + 2.1f;
+            bool atLever = kind == Course.SectionKind.Lever && p.z > k0 - 1.2f && p.z < k0 + 1.0f && !sec.open;
+            bool onBeam = kind == Course.SectionKind.Beam && p.z > k0 - 0.8f && p.z < k1 + 0.3f;
 
             if (atGap)
             {
-                jump = phaseT > 0.4f;
-                if (jump) phaseT = 0f;
+                jump = jumpT > 0.4f;
+                if (jump) jumpT = 0f;
                 legL = legR = Vector2.zero;
+            }
+            else if (kind == Course.SectionKind.Sweeper && dummy.Supported)
+            {
+                // Keep walking; when the bar is about to reach us, both jump in the same frame.
+                float? cz = Course.SweeperCrossZ(sec, p.x);
+                float ahead = cz.HasValue ? cz.Value - p.z : 99f;
+                if (ahead > -0.1f && ahead < 0.55f && jumpT > 0.6f) { jump = true; jumpT = 0f; }
+                else Walk(fwd, ref legL, ref legR);
+            }
+            else if (onBeam)
+            {
+                // Short steps, steering hard back to the middle.
+                float s2 = Mathf.Clamp(-p.x * 2f, -0.7f, 0.7f);
+                Walk(new Vector2(s2, 0.8f).normalized * 0.75f, ref legL, ref legR);
             }
             else if (atWall)
             {
@@ -144,12 +179,12 @@ namespace CrashMates
                 // hand on, then pull together. A hand that's already holding waits (arm still up).
                 float sweep = 0.35f + 0.65f * Mathf.PingPong(t * 0.8f, 1f);
                 bool heldL = dummy.left.grab != null, heldR = dummy.right.grab != null;
-                bool upright = p.y > 1.2f;              // don't grab the floor while lying down
+                bool upright = p.y > deck + 0.6f;       // don't grab the floor while lying down
                 armL = heldL ? new Vector2(0f, 0.6f) : new Vector2(0f, sweep);
                 armR = heldR ? new Vector2(0f, 0.6f) : new Vector2(0f, Mathf.Repeat(sweep + 0.3f, 1f) * 0.65f + 0.35f);
                 grabL = upright || heldL;
                 grabR = upright || heldR;
-                if (p.z > 25.95f && dummy.chest.position.y > 2.5f && (heldL || heldR))
+                if (p.z > k0 - 0.05f && dummy.chest.position.y > deck + 1.9f && (heldL || heldR))
                 {
                     // Chest is over the top: let go and scramble forward onto it.
                     grabL = grabR = false;
@@ -160,7 +195,7 @@ namespace CrashMates
                     armL = armR = new Vector2(0f, -1f);
                     legL = legR = new Vector2(0, 0.6f);
                 }
-                else if (!heldL && !heldR && p.z < 25.55f) Walk(fwd, ref legL, ref legR);
+                else if (!heldL && !heldR && p.z < k0 - 0.45f) Walk(fwd, ref legL, ref legR);
                 // Hanging on one hand for too long: let go and try again.
                 if (heldL != heldR) { oneHandT += Time.deltaTime; if (oneHandT > 4f) { grabL = grabR = false; oneHandT = 0f; } }
                 else oneHandT = 0f;
@@ -191,7 +226,7 @@ namespace CrashMates
                 }
                 else { grabL = grabR = true; legL = legR = new Vector2(0f, 0.5f); }
                 if (letGo) { if (hand == 0) grabL = false; else grabR = false; }
-                if (p.z > 37.75f) { grabL = grabR = false; legL = legR = new Vector2(0f, 1f); }   // over the landing: drop
+                if (p.z > k1 + 0.05f) { grabL = grabR = false; legL = legR = new Vector2(0f, 1f); }   // over the landing: drop
             }
             else if (atBars)
             {
@@ -200,8 +235,8 @@ namespace CrashMates
                 armL = armR = new Vector2(0f, 1f);
                 grabL = grabR = true;
                 bool both = dummy.left.grab != null && dummy.right.grab != null;
-                if (p.z > 37.6f) { grabL = grabR = false; armL = armR = Vector2.zero; Walk(fwd, ref legL, ref legR); }   // landed
-                else if (p.z < 33.45f && !(dummy.left.grab != null || dummy.right.grab != null)) Walk(fwd, ref legL, ref legR);
+                if (p.z > k1 - 0.1f) { grabL = grabR = false; armL = armR = Vector2.zero; Walk(fwd, ref legL, ref legR); }   // landed
+                else if (p.z < k0 - 0.55f && !(dummy.left.grab != null || dummy.right.grab != null)) Walk(fwd, ref legL, ref legR);
                 else if (both) legL = legR = new Vector2(0f, 1f);   // swing off the edge
             }
             else if (atLever)

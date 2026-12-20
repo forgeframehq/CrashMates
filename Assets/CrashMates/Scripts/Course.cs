@@ -4,11 +4,33 @@ using UnityEngine;
 namespace CrashMates
 {
     /// <summary>
-    /// The first test course, built from boxes in code (about one minute when it goes well).
-    /// Runs along +Z: steps → jump gap → climb wall → monkey bars → lever gate → wobbly tiles → finish.
+    /// A course built from boxes in code, out of modular sections that all share one joint: full
+    /// course width W, a flat deck at the cursor height, facing +Z. Any section can follow any other;
+    /// one that changes height (steps, wall) reports its new deck height as exitY.
+    /// Build() is the handcrafted first course; Build(layout) assembles any list; QuickChaos(seed)
+    /// assembles a random one. Checkpoints, hints, finish and kill height all come from the sections.
     /// </summary>
     public class Course : MonoBehaviour
     {
+        public enum SectionKind { Start, Steps, Gap, Wall, MonkeyBars, Lever, Tiles, Beam, Sweeper, Finish }
+
+        public class Section
+        {
+            public SectionKind kind;
+            public float z0, z1;          // where it starts and ends along the course
+            public float entryY, exitY;   // deck height at its start and at its end
+            /// <summary>The obstacle itself: gap edges, wall face, pit edges, beam ends, lever / sweeper pivot.</summary>
+            public float keyZ0, keyZ1;
+            public Transform mover;       // sweeper hub (rotates about +Y; the arm points along its +X)
+            public float moverLength;     // sweeper arm length
+            public bool open = true;      // lever sections: has the gate opened?
+            internal HingeJoint lever;
+            internal Transform gate;
+            internal Vector3 gateClosed;
+            internal float gateT;
+            internal float angle;
+        }
+
         public class Checkpoint
         {
             public string name;
@@ -25,6 +47,20 @@ namespace CrashMates
             public string text;
         }
 
+        public static readonly SectionKind[] FirstCourse =
+        {
+            SectionKind.Start, SectionKind.Steps, SectionKind.Gap, SectionKind.Wall, SectionKind.MonkeyBars,
+            SectionKind.Lever, SectionKind.Tiles, SectionKind.Beam, SectionKind.Sweeper, SectionKind.Finish,
+        };
+
+        /// <summary>Sections a random course draws its middle from.</summary>
+        public static readonly SectionKind[] Middle =
+        {
+            SectionKind.Steps, SectionKind.Gap, SectionKind.Wall, SectionKind.MonkeyBars,
+            SectionKind.Lever, SectionKind.Tiles, SectionKind.Beam, SectionKind.Sweeper,
+        };
+
+        public readonly List<Section> sections = new List<Section>();
         public readonly List<Checkpoint> checkpoints = new List<Checkpoint>();
         public readonly List<Hint> hints = new List<Hint>();
         public float finishZ;
@@ -32,144 +68,174 @@ namespace CrashMates
         public float killY = -4f;
         public Vector3 StartSpawn => checkpoints[0].spawn;
 
-        HingeJoint lever;
-        Transform gate;
-        Vector3 gateClosed;
-        bool gateOpen;
-        float gateT;
-        public bool GateOpen => gateOpen;
+        /// <summary>True once every lever gate on the course is open.</summary>
+        public bool GateOpen { get { foreach (var s in sections) if (!s.open) return false; return true; } }
         public System.Action OnGateOpened;
 
-        const float W = 3.2f;   // course width
+        public const float W = 3.2f;          // course width
+        public const float BeamWidth = 0.4f;
+        public const float SweeperSpeed = 45f; // degrees per second
+
+        PhysicsMaterial grip;
+        float z, y;                            // the build cursor
+
+        // ---------------------------------------------------------------- building
 
         public static Course Build()
         {
+            // Test hook (Editor only): a file "chaos.seed" holding a number, next to Assets, builds that
+            // Quick Chaos course instead, so the bot can be tried on random layouts.
+            if (Application.isEditor)
+            {
+                string f = System.IO.Path.Combine(Application.dataPath, "..", "chaos.seed");
+                if (System.IO.File.Exists(f) && int.TryParse(System.IO.File.ReadAllText(f).Trim(), out int seed)) return QuickChaos(seed);
+            }
+            return Build(FirstCourse);
+        }
+
+        public static Course Build(IList<SectionKind> layout)
+        {
             var go = new GameObject("Course");
             var c = go.AddComponent<Course>();
-            c.Make();
+            c.Make(layout);
             return c;
         }
 
-        void Make()
+        /// <summary>Start + five random middle sections (never the same twice in a row) + Finish.</summary>
+        public static Course QuickChaos(int seed) => Build(ChaosLayout(seed, 5));
+
+        public static List<SectionKind> ChaosLayout(int seed, int count)
         {
-            var t = transform;
-            var grip = new PhysicsMaterial("Floor") { dynamicFriction = 0.8f, staticFriction = 0.9f };
-
-            // 1. Start pad.
-            Floor(t, "Start", 0f, 0f, 10f, grip, Look.Ground);
-            AddCheckpoint("Start", -1f, -1f, new Vector3(0, 0f, 2f));
-            Look.Box(t, "StartLine", new Vector3(0, 0.005f, 3.2f), new Vector3(W, 0.01f, 0.15f), Look.White);
-            AddHint(-5f, 9.5f, "Flick your stick to swing your leg, let go to plant it. Take turns: left, right, left...");
-
-            // 2. Three small steps up to 0.6 m.
-            for (int i = 0; i < 3; i++)
-                Floor(t, "Step" + (i + 1), 0.2f * (i + 1), 10f + 1.5f * i, 1.5f, grip, i % 2 == 0 ? Look.GroundAlt : Look.Ground);
-            Floor(t, "PreGap", 0.6f, 14.5f, 3.5f, grip, Look.Ground);
-            AddHint(9.5f, 14.5f, "Steps: lift your knee a little higher.");
-
-            // 3. Jump gap (1.2 m).
-            Hazard(t, 18f, 19.2f, 0.6f);
-            Floor(t, "PostGap", 0.6f, 19.2f, 6.8f, grip, Look.GroundAlt);
-            AddCheckpoint("Checkpoint 1", 20.5f, 0.2f, new Vector3(0, 0.6f, 21f));
-            AddHint(15.5f, 19.5f, "Gap! Both press JUMP at the same moment for a big jump.");
-
-            // 4. Climbing wall: 1.6 m from 0.6 to 2.2.
-            Look.Box(t, "Wall", new Vector3(0, 1.4f, 26.25f), new Vector3(W, 1.6f, 0.5f), Look.Wood).GetComponent<Collider>().sharedMaterial = grip;
-            Floor(t, "Upper", 2.2f, 26f, 8f, grip, Look.Ground);
-            AddCheckpoint("Checkpoint 2", 28f, 1.8f, new Vector3(0, 2.2f, 28.5f));
-            AddHint(22.5f, 27.5f, "Wall: reach up, hold GRAB on the top edge, then pull your arm stick DOWN to climb.");
-
-            // 5. Monkey bars over a pit.
-            float barY = 2.2f + 2.0f;     // reachable from standing with an arm straight up
-            for (int i = 0; i < 7; i++)
+            var rng = new System.Random(seed);
+            var layout = new List<SectionKind> { SectionKind.Start };
+            var last = SectionKind.Start;
+            for (int i = 0; i < count; i++)
             {
-                var bar = Look.Box(t, "Bar" + (i + 1), new Vector3(0, barY, 33.9f + 0.6f * i), new Vector3(W - 0.4f, 0.09f, 0.09f), Look.Metal);
-                bar.GetComponent<Collider>().sharedMaterial = grip;
+                SectionKind k;
+                do k = Middle[rng.Next(Middle.Length)]; while (k == last);
+                layout.Add(k);
+                last = k;
             }
-            for (int s = -1; s <= 1; s += 2)
+            layout.Add(SectionKind.Finish);
+            return layout;
+        }
+
+        void Make(IList<SectionKind> layout)
+        {
+            grip = new PhysicsMaterial("Floor") { dynamicFriction = 0.8f, staticFriction = 0.9f };
+            z = 0f; y = 0f;
+            float minY = 0f;
+            foreach (var kind in layout)
             {
-                Look.Box(t, "BarRail", new Vector3(s * (W / 2f - 0.1f), barY + 0.05f, 35.93f), new Vector3(0.12f, 0.12f, 4.2f), Look.Hazard);
-                Look.Box(t, "BarPostA", new Vector3(s * (W / 2f - 0.1f), (barY + 2.2f) / 2f, 33.85f), new Vector3(0.14f, barY - 2.2f, 0.14f), Look.Hazard);
-                Look.Box(t, "BarPostB", new Vector3(s * (W / 2f - 0.1f), (barY + 2.2f) / 2f, 38.0f), new Vector3(0.14f, barY - 2.2f, 0.14f), Look.Hazard);
+                var s = new Section { kind = kind, z0 = z, entryY = y };
+                switch (kind)
+                {
+                    case SectionKind.Start: BuildStart(s); break;
+                    case SectionKind.Steps: BuildSteps(s); break;
+                    case SectionKind.Gap: BuildGap(s); break;
+                    case SectionKind.Wall: BuildWall(s); break;
+                    case SectionKind.MonkeyBars: BuildMonkeyBars(s); break;
+                    case SectionKind.Lever: BuildLever(s); break;
+                    case SectionKind.Tiles: BuildTiles(s); break;
+                    case SectionKind.Beam: BuildBeam(s); break;
+                    case SectionKind.Sweeper: BuildSweeper(s); break;
+                    case SectionKind.Finish: BuildFinish(s); break;
+                }
+                s.z1 = z;
+                s.exitY = y;
+                sections.Add(s);
+                minY = Mathf.Min(minY, y);
             }
-            Hazard(t, 34f, 37.7f, 2.2f);
-            Floor(t, "Landing", 2.2f, 37.7f, 8.3f, grip, Look.GroundAlt);
-            AddCheckpoint("Checkpoint 3", 40.5f, 1.8f, new Vector3(0, 2.2f, 41f));
-            AddHint(32f, 38.3f, "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!");
-
-            // 6. Lever opens the gate.
-            BuildLever(t, new Vector3(0, 2.2f, 43.2f));
-            gate = Look.Box(t, "Gate", new Vector3(0, 2.2f + 1.5f, 45f), new Vector3(W, 3f, 0.3f), Look.Hazard).transform;
-            gateClosed = gate.position;
-            var gateRb = gate.gameObject.AddComponent<Rigidbody>();
-            gateRb.isKinematic = true;
-            for (int s = -1; s <= 1; s += 2)
-                Look.Box(t, "GatePost", new Vector3(s * (W / 2f + 0.15f), 2.2f + 2f, 45f), new Vector3(0.3f, 4f, 0.5f), Look.Metal);
-            AddHint(41.5f, 45.5f, "Gate's shut. Grab the lever and pull it (arm stick down) or shove it over.");
-
-            // 7. Wobbly tiles over a pit.
-            Floor(t, "PreTiles", 2.2f, 46f, 0f, grip, Look.Ground);
-            for (int i = 0; i < 5; i++) WobblyTile(t, new Vector3(0, 2.2f, 47f + 2f * i), grip, i % 2 == 0 ? Look.Wood : Look.GroundAlt);
-            Hazard(t, 46f, 56f, 2.2f);
-            AddHint(45.5f, 56f, "Wobbly! Small steps, stay in the middle.");
-
-            // 8. Finish.
-            Floor(t, "Finish", 2.2f, 56f, 9f, grip, Look.Ground);
-            finishZ = 61f;
-            finishMinY = 1.8f;
-            for (int i = 0; i < 8; i++)
-                Look.Box(t, "FinishLine", new Vector3(-W / 2f + W / 16f + i * W / 8f, 2.205f, finishZ), new Vector3(W / 8f, 0.01f, 0.4f), i % 2 == 0 ? Look.White : Look.DummyDark);
-            for (int s = -1; s <= 1; s += 2)
-                Look.Box(t, "ArchPost", new Vector3(s * (W / 2f + 0.2f), 2.2f + 1.7f, finishZ), new Vector3(0.25f, 3.4f, 0.25f), Look.White);
-            for (int i = 0; i < 10; i++)
-                Look.Box(t, "ArchTop", new Vector3(-W / 2f - 0.2f + i * (W + 0.4f) / 9f, 2.2f + 3.5f, finishZ), new Vector3((W + 0.4f) / 10f + 0.02f, 0.35f, 0.3f), i % 2 == 0 ? Look.DummyDark : Look.White);
-            AddHint(56f, 70f, "Almost there!");
+            if (checkpoints.Count == 0) AddCheckpoint(0f, -1f, new Vector3(0, 0f, 2f));
+            if (finishZ <= 0f) { finishZ = z; finishMinY = y - 0.4f; }
+            killY = minY - 4f;
 
             // Scenery: a distant floor so pits don't look like the void.
-            Look.Box(t, "DeepFloor", new Vector3(0, -9f, 30f), new Vector3(60f, 1f, 120f), new Color(0.30f, 0.40f, 0.50f));
+            Look.Box(transform, "DeepFloor", new Vector3(0, minY - 9f, z / 2f), new Vector3(60f, 1f, z + 60f), new Color(0.30f, 0.40f, 0.50f));
         }
 
-        // ---------------------------------------------------------------- pieces
-
-        GameObject Floor(Transform t, string name, float topY, float z0, float length, PhysicsMaterial mat, Color c)
+        void BuildStart(Section s)
         {
-            if (length <= 0f) return null;
-            float h = Mathf.Max(0.5f, topY + 0.5f);
-            var go = Look.Box(t, name, new Vector3(0, topY - h / 2f, z0 + length / 2f), new Vector3(W, h, length), c);
-            go.GetComponent<Collider>().sharedMaterial = mat;
-            // Kerbs so the edges read clearly.
-            for (int s = -1; s <= 1; s += 2)
-                Look.Prop(t, PrimitiveType.Cube, new Vector3(s * (W / 2f - 0.04f), topY + 0.01f, z0 + length / 2f), new Vector3(0.08f, 0.02f, length), Look.White);
-            return go;
+            Floor("Start", y, z, 10f, Look.Ground);
+            AddCheckpoint(-1f, -1f, new Vector3(0, y, z + 2f), "Start");
+            Look.Box(transform, "StartLine", new Vector3(0, y + 0.005f, z + 3.2f), new Vector3(W, 0.01f, 0.15f), Look.White);
+            AddHint(s, z - 5f, z + 9.5f, "Flick your stick to swing your leg, let go to plant it. Take turns: left, right, left...");
+            s.keyZ0 = s.keyZ1 = z + 3.2f;
+            z += 10f;
         }
 
-        void Hazard(Transform t, float z0, float z1, float edgeY)
+        void BuildSteps(Section s)
         {
-            // Red-and-white warning stripes on both edges of a pit.
-            Look.Prop(t, PrimitiveType.Cube, new Vector3(0, edgeY + 0.006f, z0 - 0.1f), new Vector3(W, 0.012f, 0.2f), Look.Hazard);
-            Look.Prop(t, PrimitiveType.Cube, new Vector3(0, edgeY + 0.006f, z1 + 0.1f), new Vector3(W, 0.012f, 0.2f), Look.Hazard);
+            // Three small steps up to +0.6 m.
+            for (int i = 0; i < 3; i++)
+                Floor("Step" + (i + 1), y + 0.2f * (i + 1), z + 1.5f * i, 1.5f, i % 2 == 0 ? Look.GroundAlt : Look.Ground);
+            AddHint(s, z - 0.5f, z + 4.5f, "Steps: lift your knee a little higher.");
+            s.keyZ0 = z; s.keyZ1 = z + 4.5f;
+            z += 4.5f;
+            y += 0.6f;
         }
 
-        void AddCheckpoint(string name, float z, float minY, Vector3 spawn)
+        void BuildGap(Section s)
         {
-            var cp = new Checkpoint { name = name, z = z, minY = minY, spawn = spawn, reached = checkpoints.Count == 0 };
-            if (checkpoints.Count > 0)
+            // 1.2 m jump gap with a 3.5 m run-up.
+            Floor("PreGap", y, z, 3.5f, Look.Ground);
+            float g0 = z + 3.5f, g1 = g0 + 1.2f;
+            Hazard(g0, g1, y);
+            Floor("PostGap", y, g1, 3f, Look.GroundAlt);
+            AddCheckpoint(g1 + 1.3f, y - 0.4f, new Vector3(0, y, g1 + 1.8f));
+            AddHint(s, z + 1f, g1 + 0.3f, "Gap! Both press JUMP at the same moment for a big jump.");
+            s.keyZ0 = g0; s.keyZ1 = g1;
+            z = g1 + 3f;
+        }
+
+        void BuildWall(Section s)
+        {
+            // 1.6 m climbing wall at the end of a 3.8 m run-up, then a deck on top.
+            Floor("PreWall", y, z, 3.8f, Look.Ground);
+            float face = z + 3.8f;
+            Look.Box(transform, "Wall", new Vector3(0, y + 0.8f, face + 0.25f), new Vector3(W, 1.6f, 0.5f), Look.Wood).GetComponent<Collider>().sharedMaterial = grip;
+            y += 1.6f;
+            Floor("Upper", y, face, 3.5f, Look.Ground);
+            AddCheckpoint(face + 2f, y - 0.4f, new Vector3(0, y, face + 2.5f));
+            AddHint(s, z + 0.3f, face + 1.5f, "Wall: reach up, hold GRAB on the top edge, then pull your arm stick DOWN to climb.");
+            s.keyZ0 = face; s.keyZ1 = face + 0.5f;
+            z = face + 3.5f;
+        }
+
+        void BuildMonkeyBars(Section s)
+        {
+            // Seven bars over a 3.7 m pit, 2.0 m above the deck: reachable from standing, arm straight up.
+            Floor("PreBars", y, z, 4.5f, Look.Ground);
+            float p0 = z + 4.5f, p1 = p0 + 3.7f;
+            float barY = y + 2.0f;
+            for (int i = 0; i < 7; i++)
             {
-                Look.Prop(transform, PrimitiveType.Cylinder, new Vector3(W / 2f + 0.3f, spawn.y + 1f, z), new Vector3(0.06f, 1f, 0.06f), Look.White);
-                var flag = Look.Prop(transform, PrimitiveType.Cube, new Vector3(W / 2f + 0.3f - 0.3f, spawn.y + 1.75f, z), new Vector3(0.6f, 0.4f, 0.03f), Look.Hazard);
-                cp.flag = flag.GetComponent<Renderer>();
+                var bar = Look.Box(transform, "Bar" + (i + 1), new Vector3(0, barY, p0 - 0.1f + 0.6f * i), new Vector3(W - 0.4f, 0.09f, 0.09f), Look.Metal);
+                bar.GetComponent<Collider>().sharedMaterial = grip;
             }
-            checkpoints.Add(cp);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Look.Box(transform, "BarRail", new Vector3(k * (W / 2f - 0.1f), barY + 0.05f, p0 + 1.93f), new Vector3(0.12f, 0.12f, 4.2f), Look.Hazard);
+                Look.Box(transform, "BarPostA", new Vector3(k * (W / 2f - 0.1f), (barY + y) / 2f, p0 - 0.15f), new Vector3(0.14f, barY - y, 0.14f), Look.Hazard);
+                Look.Box(transform, "BarPostB", new Vector3(k * (W / 2f - 0.1f), (barY + y) / 2f, p1 + 0.3f), new Vector3(0.14f, barY - y, 0.14f), Look.Hazard);
+            }
+            Hazard(p0, p1, y);
+            Floor("Landing", y, p1, 3.3f, Look.GroundAlt);
+            AddCheckpoint(p1 + 2.8f, y - 0.4f, new Vector3(0, y, p1 + 3.1f));
+            AddHint(s, z + 2f, p1 + 0.6f, "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!");
+            s.keyZ0 = p0; s.keyZ1 = p1;
+            z = p1 + 3.3f;
         }
 
-        void AddHint(float from, float to, string text) => hints.Add(new Hint { fromZ = from, toZ = to, text = text });
-
-        void BuildLever(Transform t, Vector3 basePos)
+        void BuildLever(Section s)
         {
-            var leverBase = Look.Box(t, "LeverBase", basePos + new Vector3(0, 0.15f, 0), new Vector3(0.7f, 0.3f, 0.5f), Look.Metal);
+            // A lever opens the gate at the end of a 5 m deck.
+            Floor("LeverDeck", y, z, 5f, Look.Ground);
+            var basePos = new Vector3(0, y, z + 2.2f);
+            var leverBase = Look.Box(transform, "LeverBase", basePos + new Vector3(0, 0.15f, 0), new Vector3(0.7f, 0.3f, 0.5f), Look.Metal);
             var handle = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             handle.name = "Lever";
-            handle.transform.SetParent(t, false);
+            handle.transform.SetParent(transform, false);
             handle.transform.position = basePos + new Vector3(0, 0.3f + 0.6f, 0);
             handle.transform.localScale = new Vector3(0.12f, 0.6f, 0.12f);
             Look.Paint(handle, Look.Go);
@@ -179,19 +245,136 @@ namespace CrashMates
             var rb = handle.AddComponent<Rigidbody>();
             rb.mass = 6f;
             rb.angularDamping = 2f;
-            lever = handle.AddComponent<HingeJoint>();
-            lever.anchor = new Vector3(0, -1f, 0);   // pivot at the bottom of the handle
-            lever.axis = Vector3.right;              // tips forward / back along the course
-            lever.useLimits = true;
-            lever.limits = new JointLimits { min = -70f, max = 70f };
-            lever.useSpring = true;
-            lever.spring = new JointSpring { spring = 40f, damper = 4f, targetPosition = 0f };
+            var hinge = handle.AddComponent<HingeJoint>();
+            hinge.anchor = new Vector3(0, -1f, 0);   // pivot at the bottom of the handle
+            hinge.axis = Vector3.right;              // tips forward / back along the course
+            hinge.useLimits = true;
+            hinge.limits = new JointLimits { min = -70f, max = 70f };
+            hinge.useSpring = true;
+            hinge.spring = new JointSpring { spring = 40f, damper = 4f, targetPosition = 0f };
+
+            float gz = z + 4f;
+            var gate = Look.Box(transform, "Gate", new Vector3(0, y + 1.5f, gz), new Vector3(W, 3f, 0.3f), Look.Hazard).transform;
+            gate.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+            for (int k = -1; k <= 1; k += 2)
+                Look.Box(transform, "GatePost", new Vector3(k * (W / 2f + 0.15f), y + 2f, gz), new Vector3(0.3f, 4f, 0.5f), Look.Metal);
+            s.lever = hinge;
+            s.gate = gate;
+            s.gateClosed = gate.position;
+            s.open = false;
+            AddHint(s, z + 0.5f, z + 4.5f, "Gate's shut. Grab the lever and pull it (arm stick down) or shove it over.");
+            s.keyZ0 = z + 2.2f; s.keyZ1 = gz;
+            z += 5f;
         }
 
-        void WobblyTile(Transform t, Vector3 center, PhysicsMaterial mat, Color c)
+        void BuildTiles(Section s)
         {
-            var tile = Look.Box(t, "WobblyTile", center + new Vector3(0, -0.15f, 0), new Vector3(2.0f, 0.3f, 1.9f), c);
-            tile.GetComponent<Collider>().sharedMaterial = mat;
+            // Five wobbly tiles over a 10 m pit, then a short deck.
+            for (int i = 0; i < 5; i++) WobblyTile(new Vector3(0, y, z + 1f + 2f * i), i % 2 == 0 ? Look.Wood : Look.GroundAlt);
+            Hazard(z, z + 10f, y);
+            Floor("PostTiles", y, z + 10f, 3f, Look.Ground);
+            AddCheckpoint(z + 11.5f, y - 0.4f, new Vector3(0, y, z + 12f));
+            AddHint(s, z - 0.5f, z + 10.5f, "Wobbly! Small steps, stay in the middle.");
+            s.keyZ0 = z; s.keyZ1 = z + 10f;
+            z += 13f;
+        }
+
+        void BuildBeam(Section s)
+        {
+            // A narrow balance beam, 6 m long, over a pit.
+            Floor("PreBeam", y, z, 1f, Look.Ground);
+            float b0 = z + 1f, b1 = b0 + 6f;
+            var beam = Look.Box(transform, "Beam", new Vector3(0, y - 0.1f, (b0 + b1) / 2f), new Vector3(BeamWidth, 0.2f, b1 - b0 + 0.1f), Look.Wood);
+            beam.GetComponent<Collider>().sharedMaterial = grip;
+            Hazard(b0, b1, y);
+            Floor("PostBeam", y, b1, 3f, Look.GroundAlt);
+            AddCheckpoint(b1 + 1.5f, y - 0.4f, new Vector3(0, y, b1 + 2f));
+            AddHint(s, z - 0.5f, b1 + 0.5f, "Balance beam! Tiny steps, one at a time. Stay in the middle.");
+            s.keyZ0 = b0; s.keyZ1 = b1;
+            z = b1 + 3f;
+        }
+
+        void BuildSweeper(Section s)
+        {
+            // A low bar sweeping round a post at the left edge: jump it together as it comes at you.
+            // It knocks you over rather than out (unless it shoves you off the side).
+            Floor("SweeperDeck", y, z, 10f, Look.Ground);
+            float pz = z + 5f;
+            var pivot = new Vector3(-(W / 2f + 0.5f), y, pz);
+            Look.Box(transform, "SweeperPost", pivot + new Vector3(0, 0.6f, 0), new Vector3(0.35f, 1.2f, 0.35f), Look.Metal);
+            var hub = new GameObject("SweeperHub").transform;
+            hub.SetParent(transform, false);
+            hub.position = pivot + new Vector3(0, 0.3f, 0);
+            const float L = 4.6f;
+            var arm = Look.Box(transform, "SweeperArm", hub.position + new Vector3(L / 2f + 0.2f, 0, 0), new Vector3(L - 0.4f, 0.18f, 0.18f), Look.Hazard);
+            arm.transform.SetParent(hub, true);
+            var rb = hub.gameObject.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            s.mover = hub;
+            s.moverLength = L;
+            s.angle = 90f;   // start pointing back down the course, off the track
+            hub.rotation = Quaternion.Euler(0f, s.angle, 0f);
+            AddHint(s, z - 0.5f, z + 9.5f, "Sweeper! When the bar comes at you, both press JUMP together.");
+            s.keyZ0 = s.keyZ1 = pz;
+            z += 10f;
+        }
+
+        void BuildFinish(Section s)
+        {
+            Floor("Finish", y, z, 9f, Look.Ground);
+            finishZ = z + 5f;
+            finishMinY = y - 0.4f;
+            for (int i = 0; i < 8; i++)
+                Look.Box(transform, "FinishLine", new Vector3(-W / 2f + W / 16f + i * W / 8f, y + 0.005f, finishZ), new Vector3(W / 8f, 0.01f, 0.4f), i % 2 == 0 ? Look.White : Look.DummyDark);
+            for (int k = -1; k <= 1; k += 2)
+                Look.Box(transform, "ArchPost", new Vector3(k * (W / 2f + 0.2f), y + 1.7f, finishZ), new Vector3(0.25f, 3.4f, 0.25f), Look.White);
+            for (int i = 0; i < 10; i++)
+                Look.Box(transform, "ArchTop", new Vector3(-W / 2f - 0.2f + i * (W + 0.4f) / 9f, y + 3.5f, finishZ), new Vector3((W + 0.4f) / 10f + 0.02f, 0.35f, 0.3f), i % 2 == 0 ? Look.DummyDark : Look.White);
+            AddHint(s, z - 0.5f, z + 14f, "Almost there!");
+            s.keyZ0 = s.keyZ1 = finishZ;
+            z += 9f;
+        }
+
+        // ---------------------------------------------------------------- pieces
+
+        GameObject Floor(string name, float topY, float z0, float length, Color c)
+        {
+            if (length <= 0f) return null;
+            float h = Mathf.Max(0.5f, topY - (killY + 4f) + 0.5f);
+            var go = Look.Box(transform, name, new Vector3(0, topY - h / 2f, z0 + length / 2f), new Vector3(W, h, length), c);
+            go.GetComponent<Collider>().sharedMaterial = grip;
+            // Kerbs so the edges read clearly.
+            for (int k = -1; k <= 1; k += 2)
+                Look.Prop(transform, PrimitiveType.Cube, new Vector3(k * (W / 2f - 0.04f), topY + 0.01f, z0 + length / 2f), new Vector3(0.08f, 0.02f, length), Look.White);
+            return go;
+        }
+
+        void Hazard(float z0, float z1, float edgeY)
+        {
+            // Warning stripes on both edges of a pit.
+            Look.Prop(transform, PrimitiveType.Cube, new Vector3(0, edgeY + 0.006f, z0 - 0.1f), new Vector3(W, 0.012f, 0.2f), Look.Hazard);
+            Look.Prop(transform, PrimitiveType.Cube, new Vector3(0, edgeY + 0.006f, z1 + 0.1f), new Vector3(W, 0.012f, 0.2f), Look.Hazard);
+        }
+
+        void AddCheckpoint(float cz, float minY, Vector3 spawn, string name = null)
+        {
+            var cp = new Checkpoint { name = name ?? "Checkpoint " + checkpoints.Count, z = cz, minY = minY, spawn = spawn, reached = checkpoints.Count == 0 };
+            if (checkpoints.Count > 0)
+            {
+                Look.Prop(transform, PrimitiveType.Cylinder, new Vector3(W / 2f + 0.3f, spawn.y + 1f, cz), new Vector3(0.06f, 1f, 0.06f), Look.White);
+                var flag = Look.Prop(transform, PrimitiveType.Cube, new Vector3(W / 2f + 0.3f - 0.3f, spawn.y + 1.75f, cz), new Vector3(0.6f, 0.4f, 0.03f), Look.Hazard);
+                cp.flag = flag.GetComponent<Renderer>();
+            }
+            checkpoints.Add(cp);
+        }
+
+        void AddHint(Section s, float from, float to, string text) => hints.Add(new Hint { fromZ = from, toZ = to, text = text });
+
+        void WobblyTile(Vector3 center, Color c)
+        {
+            var tile = Look.Box(transform, "WobblyTile", center + new Vector3(0, -0.15f, 0), new Vector3(2.0f, 0.3f, 1.9f), c);
+            tile.GetComponent<Collider>().sharedMaterial = grip;
             var rb = tile.AddComponent<Rigidbody>();
             rb.mass = 40f;
             rb.angularDamping = 1.5f;
@@ -208,18 +391,31 @@ namespace CrashMates
 
         void Update()
         {
-            if (!gateOpen && lever != null && Mathf.Abs(lever.angle) > 35f)
+            foreach (var s in sections)
             {
-                gateOpen = true;
-                // Keep the lever down once it has done its job.
-                lever.useSpring = false;
-                OnGateOpened?.Invoke();
+                if (s.kind != SectionKind.Lever) continue;
+                if (!s.open && s.lever != null && Mathf.Abs(s.lever.angle) > 35f)
+                {
+                    s.open = true;
+                    s.lever.useSpring = false;   // keep the lever down once it has done its job
+                    OnGateOpened?.Invoke();
+                }
+                if (s.open && s.gate != null && s.gateT < 1f)
+                {
+                    s.gateT = Mathf.Min(1f, s.gateT + Time.deltaTime / 1.2f);
+                    float e = 1f - (1f - s.gateT) * (1f - s.gateT);
+                    s.gate.GetComponent<Rigidbody>().MovePosition(s.gateClosed + Vector3.up * 3.2f * e);
+                }
             }
-            if (gateOpen && gate != null && gateT < 1f)
+        }
+
+        void FixedUpdate()
+        {
+            foreach (var s in sections)
             {
-                gateT = Mathf.Min(1f, gateT + Time.deltaTime / 1.2f);
-                float e = 1f - (1f - gateT) * (1f - gateT);
-                gate.GetComponent<Rigidbody>().MovePosition(gateClosed + Vector3.up * 3.2f * e);
+                if (s.mover == null) continue;
+                s.angle = Mathf.Repeat(s.angle + SweeperSpeed * Time.fixedDeltaTime, 360f);
+                s.mover.GetComponent<Rigidbody>().MoveRotation(Quaternion.Euler(0f, s.angle, 0f));
             }
         }
 
@@ -236,22 +432,48 @@ namespace CrashMates
                 checkpoints[i].reached = i == 0;
                 if (checkpoints[i].flag != null) checkpoints[i].flag.sharedMaterial = Look.Mat(Look.Hazard);
             }
-            gateOpen = false;
-            gateT = 0f;
-            if (gate != null) { gate.GetComponent<Rigidbody>().position = gateClosed; gate.position = gateClosed; }
-            if (lever != null)
+            foreach (var s in sections)
             {
-                lever.useSpring = true;
-                var rb = lever.GetComponent<Rigidbody>();
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (s.kind != SectionKind.Lever) continue;
+                s.open = false;
+                s.gateT = 0f;
+                if (s.gate != null) { s.gate.GetComponent<Rigidbody>().position = s.gateClosed; s.gate.position = s.gateClosed; }
+                if (s.lever != null)
+                {
+                    s.lever.useSpring = true;
+                    var rb = s.lever.GetComponent<Rigidbody>();
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
             }
         }
 
-        public string HintAt(float z)
+        public string HintAt(float hz)
         {
-            foreach (var h in hints) if (z >= h.fromZ && z < h.toZ) return h.text;
+            foreach (var h in hints) if (hz >= h.fromZ && hz < h.toZ) return h.text;
             return "";
+        }
+
+        /// <summary>The section at this z (the first one before the start, the last one past the end).</summary>
+        public Section SectionAt(float sz)
+        {
+            if (sections.Count == 0) return null;
+            for (int i = 0; i < sections.Count; i++) if (sz < sections[i].z1) return sections[i];
+            return sections[sections.Count - 1];
+        }
+
+        /// <summary>
+        /// For a sweeper section: where along the course its arm crosses the line x = atX, or null if
+        /// it isn't over that line right now.
+        /// </summary>
+        public static float? SweeperCrossZ(Section s, float atX)
+        {
+            if (s.mover == null) return null;
+            Vector3 d = s.mover.right, p = s.mover.position;
+            if (d.x < 0.05f) return null;
+            float along = (atX - p.x) / d.x;
+            if (along < 0.2f || along > s.moverLength) return null;
+            return p.z + d.z * along;
         }
     }
 }
