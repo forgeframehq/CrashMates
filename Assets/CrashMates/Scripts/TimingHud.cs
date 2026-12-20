@@ -164,10 +164,16 @@ namespace CrashMates
         void Draw(Meter m, TimingWalk.Bar b, TimingWalk w, int side, string name, Color c, float now)
         {
             bool live = b.active || b.jump;
-            m.group.alpha = live ? 1f : 0.5f;
-            m.label.text = b.jump ? $"{name}  JUMP NOW!" : b.active ? $"{name}  YOUR TURN" : $"{name}  wait...";
-            m.label.color = c;
-            m.panel.color = live ? new Color(c.r * 0.25f, c.g * 0.25f, c.b * 0.25f, 0.9f) : new Color(0.06f, 0.09f, 0.16f, 0.82f);
+            // Your turn: the whole meter lights up in YOUR colour and pulses. Waiting: grey and dim
+            // (Sudhi: "the bar should have the selected player's colour, so the player knows when to wait").
+            m.group.alpha = live ? 1f : 0.45f;
+            m.label.text = b.jump ? $"{name}  JUMP NOW!" : b.active ? $"{name}  YOUR TURN!" : $"{name}  wait...";
+            m.label.color = Color.white;
+            m.panel.color = live ? new Color(c.r, c.g, c.b, 0.92f) : new Color(0.32f, 0.34f, 0.38f, 0.8f);
+            m.track.color = live ? new Color(0f, 0f, 0f, 0.35f) : new Color(1f, 1f, 1f, 0.12f);
+            m.ringTrack.color = m.track.color;
+            float pulse = live ? 1f + 0.04f * Mathf.Sin(now * 12f) : 0.94f;
+            m.root.transform.localScale = new Vector3(pulse, pulse, 1f);
 
             float age = now - b.gradeAt;
             m.grade.text = age < 0.7f ? b.grade : "";
@@ -180,7 +186,7 @@ namespace CrashMates
             bool round = shape == MeterShape.Circle || shape == MeterShape.Pendulum;
             m.barArea.gameObject.SetActive(!round);
             m.ringArea.gameObject.SetActive(round);
-            Color gapColor = new Color(0.35f, 1f, 0.5f, 0.95f);
+            Color gapColor = live ? new Color(0.55f, 1f, 0.35f, 1f) : new Color(0.7f, 0.75f, 0.7f, 0.6f);
 
             if (!round)
             {
