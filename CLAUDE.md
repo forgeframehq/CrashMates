@@ -1,4 +1,4 @@
-# Crash Mates (Unity)
+# Two Brains, One Dummy (repo: CrashMates, Unity)
 
 Read README.md first. Sudhi doesn't code and plays from download links; Claude builds everything.
 

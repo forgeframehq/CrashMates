@@ -18,6 +18,8 @@ namespace CrashMates
         public Text title, center, sub, timer, checkpoint, hint, help, slotA, slotB, sides;
         GameObject joinPanel, racePanel;
         Image slotABox, slotBBox;
+        /// <summary>Game name on the menu logo (Sudhi 2026-12-20: "Two Brains, One Dummy"; repo stays CrashMates).</summary>
+        public const string Logo = "<color=#FFFFFF>TWO BRAINS</color>\n<color=#FFC81A>ONE DUMMY</color>";
         static readonly Color PillColor = new Color(0.06f, 0.09f, 0.16f, 0.82f);
         GameObject leftPill, rightPill;
         Image leftTag, rightTag, barBack, barFill;
@@ -55,22 +57,46 @@ namespace CrashMates
             center = MakeText(safe, "Center", new Vector2(0.1f, 0.42f), new Vector2(0.9f, 0.68f), 150, TextAnchor.MiddleCenter);
             sub = MakeText(safe, "Sub", new Vector2(0.1f, 0.30f), new Vector2(0.9f, 0.42f), 46, TextAnchor.MiddleCenter);
 
-            // Join screen.
+            // Join screen / main menu (look from Sudhi's menu mockup): an angled dark-blue panel on
+            // the left with the chunky logo and a yellow primary button; the live course shows behind.
             joinPanel = Group("Join");
             var jp = joinPanel.transform;
-            title = MakeText(jp, "Title", new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.96f), 170, TextAnchor.MiddleCenter);
-            title.text = "CRASH MATES";
-            title.color = Look.DummyBody;
-            var tagline = MakeText(jp, "Tagline", new Vector2(0.1f, 0.67f), new Vector2(0.9f, 0.75f), 44, TextAnchor.MiddleCenter);
-            tagline.text = "Two players. One body. Each of you gets one arm and one leg.";
-            slotABox = Panel(jp, new Vector2(0.08f, 0.30f), new Vector2(0.48f, 0.62f));
-            slotA = MakeText(slotABox.transform, "SlotA", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 46, TextAnchor.MiddleCenter);
-            slotBBox = Panel(jp, new Vector2(0.52f, 0.30f), new Vector2(0.92f, 0.62f));
-            slotB = MakeText(slotBBox.transform, "SlotB", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 46, TextAnchor.MiddleCenter);
-            var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.27f), 34, TextAnchor.MiddleCenter);
+            var slab = Panel(jp, new Vector2(-0.25f, -0.25f), new Vector2(0.43f, 1.25f));
+            slab.color = new Color(0.05f, 0.11f, 0.28f, 0.93f);
+            slab.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -7f);
+            var edge = Panel(jp, new Vector2(0.43f, -0.25f), new Vector2(0.437f, 1.25f));
+            edge.color = new Color(0.10f, 0.78f, 0.95f, 0.9f);
+            edge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            edge.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -7f);
+            title = MakeText(jp, "Title", new Vector2(0.03f, 0.66f), new Vector2(0.40f, 0.97f), 150, TextAnchor.MiddleLeft);
+            title.text = Logo;
+            title.supportRichText = true;
+            title.fontStyle = FontStyle.BoldAndItalic;
+            title.lineSpacing = 0.85f;
+            title.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 4f);
+            var shadow = title.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            shadow.effectDistance = new Vector2(8f, -8f);
+            title.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
+            var tagline = MakeText(jp, "Tagline", new Vector2(0.03f, 0.60f), new Vector2(0.40f, 0.66f), 34, TextAnchor.MiddleLeft);
+            tagline.text = "Two players. One body. One arm and one leg each.";
+            tagline.fontStyle = FontStyle.Italic;
+            var play = Panel(jp, new Vector2(0.03f, 0.47f), new Vector2(0.38f, 0.57f));
+            play.color = new Color(1f, 0.80f, 0.10f);
+            play.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.95f, 0.6f, 0.9f);
+            var playText = MakeText(play.transform, "Play", new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.92f), 58, TextAnchor.MiddleLeft);
+            playText.text = "LOCAL CO-OP";
+            playText.fontStyle = FontStyle.BoldAndItalic;
+            playText.color = new Color(0.06f, 0.08f, 0.16f);
+            playText.GetComponent<Outline>().enabled = false;
+            slotABox = Panel(jp, new Vector2(0.03f, 0.33f), new Vector2(0.38f, 0.44f));
+            slotA = MakeText(slotABox.transform, "SlotA", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 34, TextAnchor.MiddleLeft);
+            slotBBox = Panel(jp, new Vector2(0.03f, 0.20f), new Vector2(0.38f, 0.31f));
+            slotB = MakeText(slotBBox.transform, "SlotB", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 34, TextAnchor.MiddleLeft);
+            var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.03f, 0.03f), new Vector2(0.40f, 0.18f), 26, TextAnchor.MiddleLeft);
             joinHelp.text =
-                "Join: press A on a controller, SPACE (keyboard left half) or ENTER (keyboard right half).\n" +
-                "Then press it again to start. One player alone controls both sides.  B / Esc: leave.";
+                "Join: A on a controller, SPACE (keyboard left) or ENTER (keyboard right).\n" +
+                "Press again to start. Alone? You control both sides.  B / Esc: leave.";
 
             // Race layer (look follows Sudhi's mockups: side pills in the corners, timer and
             // checkpoint progress bar top centre, P1/P2 tags floating over the hands).

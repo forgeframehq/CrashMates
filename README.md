@@ -1,4 +1,6 @@
-# Crash Mates
+# Two Brains, One Dummy
+
+(Working title was "Crash Mates"; the repo keeps that name.)
 
 A ForgeFrame party game: floppy crash-test dummies race an obstacle course, and **two players share one body**. Each player gets one arm and one leg; sides are shuffled every round.
 

@@ -209,9 +209,9 @@ namespace CrashMates
             for (int i = 0; i < 2; i++)
             {
                 if (i < seats.Count)
-                    hud.SetSlot(i, $"{seats[i].label}\n{seats[i].DeviceName}\n\nREADY", seats[i].color);
+                    hud.SetSlot(i, $"{seats[i].label}  READY\n{seats[i].DeviceName}", seats[i].color);
                 else
-                    hud.SetSlot(i, $"P{i + 1}\n\nPress A, Space or Enter to join", null);
+                    hud.SetSlot(i, $"P{i + 1}  Press A, Space or Enter to join", null);
             }
             if (seats.Count == 0) hud.sub.text = best > 0f ? "Best time: " + FormatTime(best) : "";
             else hud.sub.text = seats.Count == 1 ? "Press again to start a SOLO run, or wait for a mate" : "Press again to start!";

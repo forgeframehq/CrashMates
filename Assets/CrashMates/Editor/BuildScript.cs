@@ -17,7 +17,7 @@ namespace CrashMates.EditorTools
     {
         public const string ScenePath = "Assets/CrashMates/Scenes/Main.unity";
 
-        [MenuItem("Crash Mates/Create or open the main scene")]
+        [MenuItem("Two Brains One Dummy/Create or open the main scene")]
         public static void OpenMainScene()
         {
             EnsureScene();
@@ -39,7 +39,7 @@ namespace CrashMates.EditorTools
         static void ConfigurePlayer()
         {
             PlayerSettings.companyName = "ForgeFrame";
-            PlayerSettings.productName = "Crash Mates";
+            PlayerSettings.productName = "Two Brains, One Dummy";
             PlayerSettings.runInBackground = true;
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -84,10 +84,10 @@ namespace CrashMates.EditorTools
             EditorApplication.Exit(0);
         }
 
-        [MenuItem("Crash Mates/Build Windows")]
+        [MenuItem("Two Brains One Dummy/Build Windows")]
         static void BuildWindowsMenu() => BuildLocal(BuildTarget.StandaloneWindows64, "Builds/Windows/CrashMates.exe");
 
-        [MenuItem("Crash Mates/Build Web")]
+        [MenuItem("Two Brains One Dummy/Build Web")]
         static void BuildWebMenu() => BuildLocal(BuildTarget.WebGL, "Builds/WebGL/CrashMates");
 
         static void BuildLocal(BuildTarget target, string path)
