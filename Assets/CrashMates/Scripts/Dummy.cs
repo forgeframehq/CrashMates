@@ -406,7 +406,7 @@ namespace CrashMates
                 if (body != null && body.GetComponentInParent<Dummy>() == this) continue;
                 // Fixed scenery is held by its top edge only (wall tops, bars): a hand stuck to the
                 // middle of a wall face can't be climbed past, it just pins you there.
-                if (body == null && hp.y < c.bounds.max.y - 0.18f) continue;
+                if (body == null && c.bounds.size.y > 0.4f && hp.y < c.bounds.max.y - 0.18f) continue;
                 // A ball joint, not a FixedJoint: a fixed grip also freezes the forearm's rotation, and with both
                 // hands locked like that the ragdoll can't move at all, so it could never climb.
                 var j = s.foreArm.gameObject.AddComponent<ConfigurableJoint>();

@@ -80,22 +80,22 @@ namespace CrashMates
             AddHint(22.5f, 27.5f, "Wall: reach up, hold GRAB on the top edge, then pull your arm stick DOWN to climb.");
 
             // 5. Monkey bars over a pit.
-            float barY = 2.2f + 2.25f;
+            float barY = 2.2f + 2.0f;     // reachable from standing with an arm straight up
             for (int i = 0; i < 7; i++)
             {
-                var bar = Look.Box(t, "Bar" + (i + 1), new Vector3(0, barY, 34.3f + 0.75f * i), new Vector3(W - 0.4f, 0.09f, 0.09f), Look.Metal);
+                var bar = Look.Box(t, "Bar" + (i + 1), new Vector3(0, barY, 33.9f + 0.6f * i), new Vector3(W - 0.4f, 0.09f, 0.09f), Look.Metal);
                 bar.GetComponent<Collider>().sharedMaterial = grip;
             }
             for (int s = -1; s <= 1; s += 2)
             {
-                Look.Box(t, "BarRail", new Vector3(s * (W / 2f - 0.1f), barY + 0.05f, 36.55f), new Vector3(0.12f, 0.12f, 5.4f), Look.Hazard);
+                Look.Box(t, "BarRail", new Vector3(s * (W / 2f - 0.1f), barY + 0.05f, 35.93f), new Vector3(0.12f, 0.12f, 4.2f), Look.Hazard);
                 Look.Box(t, "BarPostA", new Vector3(s * (W / 2f - 0.1f), (barY + 2.2f) / 2f, 33.85f), new Vector3(0.14f, barY - 2.2f, 0.14f), Look.Hazard);
-                Look.Box(t, "BarPostB", new Vector3(s * (W / 2f - 0.1f), (barY + 2.2f) / 2f, 39.3f), new Vector3(0.14f, barY - 2.2f, 0.14f), Look.Hazard);
+                Look.Box(t, "BarPostB", new Vector3(s * (W / 2f - 0.1f), (barY + 2.2f) / 2f, 38.0f), new Vector3(0.14f, barY - 2.2f, 0.14f), Look.Hazard);
             }
-            Hazard(t, 34f, 39.5f, 2.2f);
-            Floor(t, "Landing", 2.2f, 39.5f, 6.5f, grip, Look.GroundAlt);
+            Hazard(t, 34f, 37.7f, 2.2f);
+            Floor(t, "Landing", 2.2f, 37.7f, 8.3f, grip, Look.GroundAlt);
             AddCheckpoint("Checkpoint 3", 40.5f, 1.8f, new Vector3(0, 2.2f, 41f));
-            AddHint(32f, 39.8f, "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!");
+            AddHint(32f, 38.3f, "Monkey bars: grab a bar, swing with your leg stick, grab the next one. One hand each!");
 
             // 6. Lever opens the gate.
             BuildLever(t, new Vector3(0, 2.2f, 43.2f));

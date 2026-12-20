@@ -37,6 +37,7 @@ namespace CrashMates
         float lastZ;
         int hand;               // monkey bars: which hand reaches next
         float oneHandT;         // wall: time spent hanging on one hand
+        bool letGo;             // monkey bars: the rear hand has been told to let go
 
         public void Init(GameFlow f, Dummy d, Course c)
         {
@@ -166,21 +167,42 @@ namespace CrashMates
             }
             else if (atBars && !dummy.Supported)
             {
-                // Hand over hand: one hand holds, the other reaches forward-up, then swap.
-                float cycle = 1.2f;
-                if (phaseT > cycle) { phaseT = 0f; hand = 1 - hand; }
-                bool reachLeft = hand == 0;
-                Vector2 reach = new Vector2(0f, 0.9f);
-                armL = armR = reach;
-                grabL = !reachLeft || phaseT > 0.7f;
-                grabR = reachLeft || phaseT > 0.7f;
-                legL = legR = new Vector2(0, phaseT < 0.6f ? 1f : -0.5f);   // swing
+                // Hand over hand, always keeping one hand on: with both on, let go with the rear
+                // hand and swing the legs forward; the free hand only closes again once it has
+                // moved ahead of the holding hand (so it catches the NEXT bar, not the same one).
+                bool hl = dummy.left.grab != null, hr = dummy.right.grab != null;
+                float zl = dummy.HandPos(dummy.left).z, zr = dummy.HandPos(dummy.right).z;
+                armL = armR = new Vector2(0f, 1f);
+                if (hl && hr)
+                {
+                    grabL = grabR = true;
+                    legL = legR = new Vector2(0f, -0.4f);          // settle the swing back
+                    if (phaseT > 0.35f) { hand = zl < zr ? 0 : 1; phaseT = 0f; letGo = true; }
+                }
+                else if (hl || hr)
+                {
+                    if (letGo) phaseT = 0f;
+                    letGo = false;
+                    bool freeLeft = !hl;
+                    float ahead = freeLeft ? zl - zr : zr - zl;
+                    bool close = ahead > 0.3f;
+                    if (freeLeft) { grabL = close; grabR = true; } else { grabR = close; grabL = true; }
+                    legL = legR = new Vector2(0f, 1f);              // swing forward
+                }
+                else { grabL = grabR = true; legL = legR = new Vector2(0f, 0.5f); }
+                if (letGo) { if (hand == 0) grabL = false; else grabR = false; }
+                if (p.z > 37.75f) { grabL = grabR = false; legL = legR = new Vector2(0f, 1f); }   // over the landing: drop
             }
             else if (atBars)
             {
+                // Standing at the start of the bars: arms up, walk to the edge, then stop there
+                // until both hands have hold of the first bar (stepping off empty-handed = pit).
                 armL = armR = new Vector2(0f, 1f);
                 grabL = grabR = true;
-                Walk(fwd, ref legL, ref legR);
+                bool both = dummy.left.grab != null && dummy.right.grab != null;
+                if (p.z > 37.6f) { grabL = grabR = false; armL = armR = Vector2.zero; Walk(fwd, ref legL, ref legR); }   // landed
+                else if (p.z < 33.45f && !(dummy.left.grab != null || dummy.right.grab != null)) Walk(fwd, ref legL, ref legR);
+                else if (both) legL = legR = new Vector2(0f, 1f);   // swing off the edge
             }
             else if (atLever)
             {
