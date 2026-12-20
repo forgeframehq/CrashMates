@@ -25,4 +25,15 @@ Only the models the game uses were copied in; each kit's colormap/texture files 
 
 ## Unity Asset Store (Asset Store EULA)
 
-Listed below as they are imported.
+These are NOT in the git repo (it is public; the EULA forbids redistributing them). They are imported on the build laptop
+into their own folders (gitignored) and the chosen pieces copied to Resources/ThirdParty/AssetStore/ by
+Editor/AssetStoreSetup.cs. Builds made elsewhere fall back to the game's own primitives.
+
+| Pack | Publisher | Asset Store id | Used for |
+|---|---|---|---|
+| Simple Stylized Water | Houidisoft technology | 393128 | Water/SeaWater.mat |
+| Free Pack - Water Shader URP | PolyOne Studio | 352382 | Water/SeaWaterRealistic.mat |
+| Free Pack - Rocks Stylized | PolyOne Studio | 316250 | Rocks/Rock01-10 |
+| Stylized Skyboxes FREE | Staggart Creations | 302248 | Sky/SunnySky, CloudySky, SunsetSky, SunriseSky |
+| Cartoon FX Remaster Free | Jean Moreno (JMO) | 109565 | FX/Hit, Splash, Stars, Confetti, Pow, Boing, Ripples |
+| Human Character Dummy | Kevin Iglesias | (free) | HumanDummy/HumanDummy.prefab (dummy skin) |
