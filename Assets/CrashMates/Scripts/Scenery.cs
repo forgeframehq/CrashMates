@@ -21,10 +21,10 @@ namespace CrashMates
             // and the sun disc stays out of the default view.
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.97f, 0.90f);
-            sun.intensity = 1.7f;
+            sun.color = new Color(1f, 0.95f, 0.84f);
+            sun.intensity = 2.1f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.8f;
+            sun.shadowStrength = 0.9f;
             sun.transform.rotation = Quaternion.Euler(52f, 28f, 0f);
             RenderSettings.sun = sun;
 
@@ -32,7 +32,7 @@ namespace CrashMates
             var fill = new GameObject("Fill").AddComponent<Light>();
             fill.type = LightType.Directional;
             fill.color = new Color(0.75f, 0.85f, 1f);
-            fill.intensity = 0.35f;
+            fill.intensity = 0.3f;
             fill.shadows = LightShadows.None;
             fill.transform.rotation = Quaternion.Euler(30f, -150f, 0f);
 
@@ -52,7 +52,7 @@ namespace CrashMates
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.80f, 1.0f);
-            RenderSettings.ambientEquatorColor = new Color(0.78f, 0.82f, 0.86f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.77f, 0.84f);
             RenderSettings.ambientGroundColor = new Color(0.42f, 0.40f, 0.38f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
@@ -69,15 +69,15 @@ namespace CrashMates
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.45f);
-            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.6f);
+            bloom.threshold.Override(1.0f);
             bloom.scatter.Override(0.6f);
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.24f);
             vignette.smoothness.Override(0.5f);
             var color = profile.Add<ColorAdjustments>(true);
-            color.saturation.Override(20f);
-            color.contrast.Override(18f);
+            color.saturation.Override(30f);
+            color.contrast.Override(22f);
             color.postExposure.Override(0.1f);
             volume.sharedProfile = profile;
 

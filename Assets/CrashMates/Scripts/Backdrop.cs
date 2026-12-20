@@ -39,10 +39,12 @@ namespace CrashMates
             const float seaY = -5f;
 
             // Sea: a near, glossy layer and a lighter far layer toward the horizon.
-            var sea = Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.5f, 120f), new Vector3(900f, 1f, 900f), Sea);
-            sea.GetComponent<Renderer>().sharedMaterial = Textures.Gloss(Sea, 0.72f);
+            var sea = Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.5f, 300f), new Vector3(1400f, 1f, 1200f), Sea);
+            sea.GetComponent<Renderer>().sharedMaterial = Textures.Sea(Sea, 160f);
+            sea.isStatic = false;   // its ripple map scrolls
+            sea.AddComponent<SeaScroll>();
             sea.GetComponent<Renderer>().receiveShadows = true;
-            Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.45f, 520f), new Vector3(1400f, 1f, 500f), SeaFar);
+            Shape(root, PrimitiveType.Cube, new Vector3(0f, seaY - 0.45f, 1500f), new Vector3(4000f, 1f, 1600f), SeaFar);
             // Foam rings where the piers meet the water (placed by Dress) and a few drifting foam patches.
             for (int i = 0; i < 40; i++)
                 Shape(root, PrimitiveType.Cylinder, new Vector3(R(-60f, 60f), seaY + 0.01f, R(-20f, 140f)), new Vector3(R(0.8f, 2.5f), 0.01f, R(0.4f, 1.2f)), Foam);
@@ -62,15 +64,16 @@ namespace CrashMates
             }
 
             // Cranes standing in the sea beside the course.
-            Crane(root, new Vector3(16f, seaY, 34f), 30f, 200f);
-            Crane(root, new Vector3(-18f, seaY, 72f), 26f, 130f);
-            Crane(root, new Vector3(30f, seaY, 110f), 34f, 230f);
+            // Jibs point away from the course so nothing hangs over the camera (Sudhi's photo).
+            Crane(root, new Vector3(34f, seaY, 58f), 30f, 40f);
+            Crane(root, new Vector3(-36f, seaY, 92f), 26f, 310f);
+            Crane(root, new Vector3(44f, seaY, 140f), 34f, 60f);
 
             // Floodlights and banners along both sides, clear of the camera corridor.
-            for (float z = 6f; z < 96f; z += 14f)
+            for (float z = 14f; z < 96f; z += 14f)
                 foreach (float s in new[] { -1f, 1f })
                 {
-                    float x = s * 11f, zz = z + (s > 0 ? 7f : 0f);
+                    float x = s * 13f, zz = z + (s > 0 ? 7f : 0f);
                     Shape(root, PrimitiveType.Cylinder, new Vector3(x, seaY + 0.5f, zz), new Vector3(1.4f, 0.5f, 1.4f), Concrete);
                     Floodlight(root, new Vector3(x, seaY + 1f, zz), 9f);
                     BannerPole(root, new Vector3(x - s * 1.6f, seaY + 1f, zz + 2f));
@@ -83,7 +86,9 @@ namespace CrashMates
         {
             var rock = new Color(0.62f, 0.56f, 0.50f);
             var green = new Color(0.30f, 0.62f, 0.28f);
-            Shape(root, PrimitiveType.Sphere, c + Vector3.up * h * 0.3f, new Vector3(w, h * 1.4f, w * 0.6f), rock);
+            Shape(root, PrimitiveType.Sphere, c + Vector3.up * h * 0.1f, new Vector3(w, h * 1.6f, w * 0.6f), rock);
+            Shape(root, PrimitiveType.Cylinder, c + Vector3.up * 0.05f, new Vector3(w * 1.12f, 0.05f, w * 0.7f), Foam);
+            Shape(root, PrimitiveType.Cylinder, c + Vector3.up * 0.4f, new Vector3(w * 1.02f, 0.4f, w * 0.62f), new Color(0.93f, 0.86f, 0.68f));
             Shape(root, PrimitiveType.Sphere, c + Vector3.up * h * 0.95f, new Vector3(w * 0.85f, h * 0.5f, w * 0.5f), green);
             for (int i = 0; i < 8; i++)
                 Shape(root, PrimitiveType.Sphere, c + new Vector3(R(-w * 0.35f, w * 0.35f), h * R(1.0f, 1.25f), R(-w * 0.15f, w * 0.15f)),

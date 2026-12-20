@@ -25,12 +25,12 @@ namespace CrashMates
         }
 
         // Dummy about 35-40% of the screen height (Sudhi's brief).
-        public static readonly Shot Default = new Shot(new Vector3(0.7f, 2.1f, -4.5f), new Vector3(0f, 0.7f, 1.8f), 60f);
+        public static readonly Shot Default = new Shot(new Vector3(0.35f, 2.0f, -3.7f), new Vector3(0f, 0.55f, 1.2f), 60f);
         public static readonly Shot WallShot = new Shot(new Vector3(0.4f, 0.8f, -4.0f), new Vector3(0f, 2.0f, 1.2f), 64f);
         public static readonly Shot SideShot = new Shot(new Vector3(5.6f, 1.4f, 0.6f), new Vector3(0f, 0.8f, 0.9f), 60f);
         /// <summary>Team lobby: close behind and a little below, dummy big in the middle of the screen.</summary>
         public static readonly Shot Lobby = new Shot(new Vector3(0.0f, 0.9f, -3.4f), new Vector3(0f, 0.35f, 0f), 52f);
-        public static readonly Shot Overhead = new Shot(new Vector3(0.5f, 5.6f, -4.0f), new Vector3(0f, 0f, 1.8f), 60f);
+        public static readonly Shot Overhead = new Shot(new Vector3(0.4f, 4.4f, -3.4f), new Vector3(0f, 0.1f, 1.4f), 60f);
 
 
         public Transform target;

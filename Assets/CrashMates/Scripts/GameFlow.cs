@@ -34,6 +34,7 @@ namespace CrashMates
         string courseLabel = "Seaside Sprint";
         Seat leftSeat, rightSeat;        // who drives which side this round (duo)
         float stateTime, raceTime;
+        string helpText = "";
         int checkpointIndex;
         string flash; float flashUntil;
         float best;
@@ -172,6 +173,7 @@ namespace CrashMates
 
             rig.Override = null;
             rig.Snap();
+            hud.SetHelp("");   // the control line shows again, fresh, when the race starts
             if (seats.Count >= 2)
             {
                 AssignSides();   // sides as chosen in the lobby (Swap Sides)
@@ -179,7 +181,7 @@ namespace CrashMates
                 hud.SetSides(leftSeat.label, leftSeat.color, rightSeat.label, rightSeat.color);
                 hud.sides.text = "";
                 hud.sub.text = $"<color=#{Hud.Hex(leftSeat.color)}>{leftSeat.label} has the LEFT arm + leg</color>\n<color=#{Hud.Hex(rightSeat.color)}>{rightSeat.label} has the RIGHT arm + leg</color>";
-                hud.help.text = HelpDuo();
+                helpText = HelpDuo();
             }
             else
             {
@@ -188,7 +190,7 @@ namespace CrashMates
                 hud.SetSides("P1", Look.PlayerOne, "P1", Look.PlayerTwo);
                 hud.sides.text = "Solo: you have both sides";
                 hud.sub.text = "Solo run: you control both sides";
-                hud.help.text = HelpSolo(seats[0]);
+                helpText = HelpSolo(seats[0]);
             }
         }
 
@@ -395,6 +397,7 @@ namespace CrashMates
             hud.timer.text = FormatTime(raceTime);
             hud.checkpoint.text = checkpointIndex == 0 ? "Start" : course.checkpoints[checkpointIndex].name;
             hud.SetHint(course.HintAt(p.z));
+            hud.SetHelp(helpText);
             hud.SetProgress(Progress(p.z), checkpointIndex);
             if (AnyBack()) EnterJoin();
         }
@@ -535,11 +538,10 @@ namespace CrashMates
         }
 
         static string HelpDuo() =>
-            "Controller: L-stick = your leg (flick, let go = step) · R-stick = your arm · Trigger = grab · A = jump (together!) · B = get up · Y = respawn\n" +
-            "Keyboard left: WASD leg · TFGH arm · Shift/E grab · Space jump · Q get up · Z respawn     Keyboard right: Arrows leg · IJKL arm · RShift grab · Enter jump · RCtrl get up";
+            "L-stick leg · R-stick arm · RT grab · A jump together · B get up · Y respawn";
 
         static string HelpSolo(Seat s) => s.kind == DeviceKind.Gamepad
-            ? "Solo: L-stick = left leg · R-stick = right leg · LT / RT = grab with that hand (pull that stick down to climb) · A = jump · Y = respawn"
-            : "Solo: WASD = left leg · Arrows = right leg · L-Shift / R-Shift = grab (hold S / Down to climb) · Space = jump · Z = respawn";
+            ? "Solo: sticks = legs · LT / RT grab · A jump · Y respawn"
+            : "Solo: WASD / Arrows = legs · Shifts grab · Space jump · Z respawn";
     }
 }

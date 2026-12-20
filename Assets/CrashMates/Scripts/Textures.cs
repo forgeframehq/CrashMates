@@ -97,6 +97,53 @@ namespace CrashMates
             return m;
         }
 
+        /// <summary>Tileable ripple normal map for the sea (no image files: built in code).
+        /// Stored as RGBA with alpha 1 so URP's normal unpacking reads x from red, y from green.</summary>
+        public static Texture2D WaveNormals()
+        {
+            if (waveNormals != null) return waveNormals;
+            const int n = 256;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "WaveNormals", wrapMode = TextureWrapMode.Repeat };
+            float H(float x, float y)
+            {
+                float t = Mathf.PI * 2f / n, h = 0f;
+                h += Mathf.Sin((x * 3f + y * 1f) * t) * 0.50f;
+                h += Mathf.Sin((x * -2f + y * 5f) * t + 1.3f) * 0.35f;
+                h += Mathf.Sin((x * 7f + y * -4f) * t + 2.1f) * 0.20f;
+                h += Mathf.Sin((x * 11f + y * 9f) * t + 0.4f) * 0.12f;
+                h += Mathf.Sin((x * -13f + y * 17f) * t + 4.0f) * 0.08f;
+                return h;
+            }
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (H(x + 1, y) - H(x - 1, y)) * 6f, dy = (H(x, y + 1) - H(x, y - 1)) * 6f;
+                    var v = new Vector3(-dx, -dy, 1f).normalized;
+                    px[y * n + x] = new Color32((byte)((v.x * 0.5f + 0.5f) * 255), (byte)((v.y * 0.5f + 0.5f) * 255), (byte)((v.z * 0.5f + 0.5f) * 255), 255);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true);
+            return waveNormals = tex;
+        }
+        static Texture2D waveNormals;
+
+        /// <summary>Glossy sea with rippling normals; <see cref="SeaScroll"/> moves the ripples.</summary>
+        public static Material Sea(Color c, float tiling)
+        {
+            var m = new Material(Gloss(c, 0.9f));
+            if (m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", WaveNormals());
+                m.SetTextureScale("_BumpMap", new Vector2(tiling, tiling));
+                m.SetTextureScale("_BaseMap", new Vector2(tiling, tiling));
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 0.55f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.05f);
+            return m;
+        }
+
         public static Material Gloss(Color c, float smoothness)
         {
             string k = "gloss" + c + smoothness;
@@ -105,6 +152,19 @@ namespace CrashMates
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
             mats[k] = m;
             return m;
+        }
+    }
+
+    /// <summary>Slowly drifts the sea's ripple map so the water moves.</summary>
+    public class SeaScroll : MonoBehaviour
+    {
+        public Vector2 speed = new Vector2(0.006f, 0.011f);
+        Material m;
+        void Start() { m = GetComponent<Renderer>().sharedMaterial; }
+        void Update()
+        {
+            if (m == null || !m.HasProperty("_BumpMap")) return;
+            m.SetTextureOffset("_BumpMap", speed * Time.time);
         }
     }
 }

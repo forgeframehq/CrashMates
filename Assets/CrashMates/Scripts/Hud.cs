@@ -121,7 +121,7 @@ namespace CrashMates
             hintBox.color = PillColor;
             hint = MakeText(hintBox.transform, "Hint", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 36, TextAnchor.MiddleCenter);
             sides = MakeText(rp, "Sides", new Vector2(0.25f, 0.68f), new Vector2(0.75f, 0.735f), 40, TextAnchor.MiddleCenter);
-            help = MakeText(rp, "Help", new Vector2(0.02f, 0.01f), new Vector2(0.98f, 0.11f), 30, TextAnchor.MiddleCenter);
+            help = MakeText(rp, "Help", new Vector2(0.1f, 0.015f), new Vector2(0.9f, 0.065f), 26, TextAnchor.MiddleCenter);
             help.color = new Color(1f, 1f, 1f, 0.85f);
 
             // Hand tags live on the full canvas (not the safe area) so they follow the hands exactly.
@@ -355,7 +355,19 @@ namespace CrashMates
             marker.anchoredPosition = local;
         }
 
-        float hintShownAt;
+        float hintShownAt, helpShownAt;
+        string helpLine = "";
+
+        /// <summary>One short control line at the bottom that fades out after a few seconds
+        /// (Sudhi's photo: two lines of help cluttered the view). Call every frame.</summary>
+        public void SetHelp(string text)
+        {
+            text ??= "";
+            if (text != helpLine) { helpLine = text; help.text = text; helpShownAt = Time.time; }
+            float age = Time.time - helpShownAt;
+            float a = age < 7f ? 0.85f : Mathf.Clamp01(1f - (age - 7f)) * 0.85f;
+            help.color = new Color(1f, 1f, 1f, a);
+        }
 
         public void SetHint(string text)
         {
