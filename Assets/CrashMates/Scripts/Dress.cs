@@ -30,20 +30,51 @@ namespace CrashMates
                     var edge = Strip(root, new Vector3(b.center.x + s * (b.extents.x - 0.18f), top + 0.012f, b.center.z), new Vector3(0.36f, 0.02f, len), stripes);
                     edge.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(1f, len / 0.45f), 0.35f, false);
                 }
-                // Chunky blocks like the mockups: a concrete skirt hangs under the thin deck so each
-                // platform reads as a thick padded block, with a thick hazard band round its top.
+                // Soft padded blocks (Sudhi 2026-12-20: objects "cute and blobby", not boxy): a
+                // skirt hangs under the thin deck, the front and back are ROUNDED noses (half-sunk
+                // cylinders inside the deck's own length, so nothing sticks out past the real edge),
+                // and a padded hazard bumper runs along each side.
                 const float skirt = 1.1f, band = 0.42f;
-                var sk = Look.Prop(root, PrimitiveType.Cube, new Vector3(b.center.x, b.min.y - skirt / 2f + 0.01f, b.center.z),
-                                   new Vector3(b.size.x - 0.04f, skirt, len - 0.04f), new Color(0.66f, 0.67f, 0.70f));
+                float H = b.size.y + skirt, nr = H / 2f;
+                bool round = len > 2f * nr + 0.4f;
+                float z0 = round ? b.min.z + nr : b.min.z, z1 = round ? b.max.z - nr : b.max.z;
+                var grey = new Color(0.72f, 0.74f, 0.78f);
+                var sk = Look.Prop(root, PrimitiveType.Cube, new Vector3(b.center.x, b.min.y - skirt / 2f + 0.01f, (z0 + z1) / 2f),
+                                   new Vector3(b.size.x - 0.04f, skirt, z1 - z0), grey);
                 sk.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                var front = Strip(root, new Vector3(b.center.x, top - band / 2f, b.min.z - 0.012f), new Vector3(b.size.x, band, 0.02f), stripes);
-                front.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(b.size.x / 0.6f, 1f), 0.35f, false);
-                var back = Strip(root, new Vector3(b.center.x, top - band / 2f, b.max.z + 0.012f), new Vector3(b.size.x, band, 0.02f), stripes);
-                back.sharedMaterial = front.sharedMaterial;
-                foreach (float s in new[] { -1f, 1f })
+                var bandMat = Textures.Mat("stripes", Textures.Stripes(), new Vector2(b.size.x / 0.6f, 2f), 0.35f, false);
+                if (round)
                 {
-                    var side = Strip(root, new Vector3(b.center.x + s * (b.extents.x + 0.012f), top - band / 2f, b.center.z), new Vector3(0.02f, band, len), stripes);
-                    side.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(len / 0.6f, 1f), 0.35f, false);
+                    foreach (float z in new[] { z0, z1 })
+                    {
+                        // Cylinder: height along its Y (2 x scale.y), turned to run across the deck.
+                        var nose = Look.Prop(root, PrimitiveType.Cylinder, new Vector3(b.center.x, top - nr, z),
+                                             new Vector3(H - 0.02f, (b.size.x - 0.04f) / 2f, H - 0.02f), grey, Quaternion.Euler(0f, 0f, 90f));
+                        nose.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                        // Hazard band wrapped round the top of the nose.
+                        var wrap = Look.Prop(root, PrimitiveType.Cylinder, new Vector3(b.center.x, top - nr, z),
+                                             new Vector3(H + 0.02f, b.size.x / 2f - 0.05f, H + 0.02f), Color.white, Quaternion.Euler(0f, 0f, 90f));
+                        var wr = wrap.GetComponent<Renderer>();
+                        wr.sharedMaterial = bandMat;
+                        wr.shadowCastingMode = ShadowCastingMode.Off;
+                        wrap.transform.localScale = new Vector3(H + 0.02f, 0.08f, H + 0.02f);   // thin ring at each side
+                        foreach (float sx in new[] { -1f, 1f })
+                        {
+                            var ring = Object.Instantiate(wrap, root);
+                            ring.transform.position = new Vector3(b.center.x + sx * (b.extents.x - 0.1f), top - nr, z);
+                        }
+                        Object.Destroy(wrap);
+                    }
+                }
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    // Padded bumper along the side (capsule: length along its Y = 2 x scale.y).
+                    float bl = (z1 - z0) + (round ? 0f : -0.1f);
+                    var bump = Look.Prop(root, PrimitiveType.Capsule, new Vector3(b.center.x + sx * (b.extents.x - 0.02f), top - band / 2f, (z0 + z1) / 2f),
+                                         new Vector3(band, Mathf.Max(band, bl / 2f), band), Color.white, Quaternion.Euler(90f, 0f, 0f));
+                    var br = bump.GetComponent<Renderer>();
+                    br.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(1f, bl / 0.6f), 0.35f, false);
+                    br.shadowCastingMode = ShadowCastingMode.Off;
                 }
 
                 // Concrete piers down into the sea, with a foam ring where they meet the water.
@@ -56,8 +87,8 @@ namespace CrashMates
                         {
                             float z = b.min.z + len * (i + 0.5f) / rows;
                             float h = bottom - seaY;
-                            var pier = Look.Prop(root, PrimitiveType.Cube, new Vector3(b.center.x + s * (b.extents.x - 0.6f), seaY + h / 2f, z),
-                                                 new Vector3(0.9f, h, 0.9f), new Color(0.70f, 0.70f, 0.68f));
+                            var pier = Look.Prop(root, PrimitiveType.Cylinder, new Vector3(b.center.x + s * (b.extents.x - 0.6f), seaY + h / 2f, z),
+                                                 new Vector3(1f, h / 2f, 1f), new Color(0.74f, 0.74f, 0.72f));
                             pier.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                             Look.Prop(root, PrimitiveType.Cylinder, new Vector3(pier.transform.position.x, seaY + 0.02f, z), new Vector3(1.9f, 0.01f, 1.9f), new Color(0.92f, 0.97f, 1f));
                         }

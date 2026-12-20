@@ -41,7 +41,101 @@ namespace CrashMates
             sb.raycastTarget = false;
             syncFill = Img(srt, "Fill", new Vector2(0.02f, 0.12f), new Vector2(0.5f, 0.42f), new Color(0.3f, 0.9f, 0.4f));
             syncText = Txt(srt, "Text", new Vector2(0.03f, 0.42f), new Vector2(0.97f, 0.98f), 30, TextAnchor.MiddleCenter);
+            BuildSeq(parent);
             Show(false);
+        }
+
+        // ---- arrow sequence lane (Guitar Hero style), top centre
+        GameObject seqRoot;
+        Text seqTitle, seqResult;
+        RectTransform lane;
+        readonly Image[] noteImgs = new Image[6];
+        static Sprite arrowSprite;
+
+        void BuildSeq(RectTransform parent)
+        {
+            seqRoot = new GameObject("ArrowSequence", typeof(RectTransform), typeof(Image));
+            var rt = seqRoot.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            Stretch(rt, new Vector2(0.27f, 0.6f), new Vector2(0.73f, 0.8f));
+            var bg = seqRoot.GetComponent<Image>();
+            bg.color = new Color(0.05f, 0.08f, 0.18f, 0.88f);
+            bg.raycastTarget = false;
+            seqRoot.AddComponent<Outline>().effectColor = new Color(1f, 0.8f, 0.1f);
+            seqTitle = Txt(rt, "Title", new Vector2(0.03f, 0.68f), new Vector2(0.97f, 0.97f), 44, TextAnchor.MiddleCenter);
+            seqTitle.color = new Color(1f, 0.8f, 0.1f);
+            lane = Img(rt, "Lane", new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.64f), new Color(1f, 1f, 1f, 0.08f)).rectTransform;
+            // Hit ring at the left end.
+            var hit = Img(lane, "HitRing", new Vector2(0.06f, 0f), new Vector2(0.16f, 1f), new Color(1f, 1f, 1f, 0.9f));
+            hit.sprite = RingSprite();
+            hit.preserveAspect = true;
+            for (int i = 0; i < noteImgs.Length; i++)
+            {
+                noteImgs[i] = Img(lane, "Note", new Vector2(0.5f, 0.08f), new Vector2(0.5f, 0.92f), Color.white);
+                noteImgs[i].sprite = ArrowSprite();
+                noteImgs[i].preserveAspect = true;
+                noteImgs[i].gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            }
+            seqResult = Txt(rt, "Result", new Vector2(0.03f, -0.45f), new Vector2(0.97f, 0f), 56, TextAnchor.MiddleCenter);
+            seqRoot.SetActive(false);
+        }
+
+        /// <summary>Draw the arrow sequence (null hides it).</summary>
+        public void UpdateSeq(ArrowSeq q, Color leftColor, Color rightColor)
+        {
+            bool on = q != null && (!q.Done || Time.time - q.doneAt < 1.1f);
+            if (seqRoot.activeSelf != on) seqRoot.SetActive(on);
+            if (!on) return;
+            float now = Time.time;
+            seqTitle.text = q.title;
+            for (int i = 0; i < noteImgs.Length; i++)
+            {
+                var img = noteImgs[i];
+                bool has = i < q.notes.Count;
+                var n = has ? q.notes[i] : null;
+                bool show = has && (n.result == null || now - n.resultAt < 0.35f) && n.t - now < ArrowSeq.Lead;
+                img.gameObject.SetActive(show);
+                if (!show) continue;
+                float x = 0.11f + Mathf.Max(0f, (n.t - now) / ArrowSeq.Lead) * 0.86f;
+                if (n.result != null) x = 0.11f;
+                var r = img.rectTransform;
+                r.anchorMin = new Vector2(x - 0.05f, 0.08f);
+                r.anchorMax = new Vector2(x + 0.05f, 0.92f);
+                r.localEulerAngles = new Vector3(0f, 0f, -90f * (n.dir - 1));   // 1 up, 2 right, 3 down, 4 left
+                Color c = n.side < 0 ? leftColor : n.side > 0 ? rightColor : Color.white;
+                if (n.result == "MISS") c = new Color(0.5f, 0.5f, 0.5f);
+                else if (n.result != null) c = Color.Lerp(c, Color.white, 0.6f);
+                r.localScale = Vector3.one * (n.result != null && n.result != "MISS" ? 1.3f : 1f);
+                img.color = c;
+            }
+            if (q.Done) seqResult.text = q.AllHit ? "<color=#FFD426>PERFECT COMBO!</color>" : q.Success ? "<color=#7CFF8A>NICE!</color>" : "<color=#FF7A5C>FAILED!</color>";
+            else
+            {
+                string last = "";
+                foreach (var n in q.notes) if (n.result != null && now - n.resultAt < 0.5f) last = n.result;
+                seqResult.text = last == "" ? "" : last == "MISS" ? "<color=#FF7A5C>MISS</color>" : $"<color=#7CFF8A>{last}</color>";
+            }
+        }
+
+        static Sprite ArrowSprite()
+        {
+            if (arrowSprite != null) return arrowSprite;
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "SeqArrow", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n - 0.5f, v = (y + 0.5f) / n;
+                    // Head: triangle from v 0.45 to 0.95; stem below it.
+                    bool head = v >= 0.45f && v <= 0.95f && Mathf.Abs(u) <= (0.95f - v) * 0.9f;
+                    bool stem = v >= 0.06f && v < 0.47f && Mathf.Abs(u) <= 0.14f;
+                    px[y * n + x] = (head || stem) ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            arrowSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return arrowSprite;
         }
 
         public void Show(bool on)
@@ -49,6 +143,7 @@ namespace CrashMates
             left.root.SetActive(on);
             right.root.SetActive(on);
             syncRoot.SetActive(on);
+            if (!on && seqRoot.activeSelf) seqRoot.SetActive(false);
         }
 
         /// <summary>Call every frame during the race.</summary>

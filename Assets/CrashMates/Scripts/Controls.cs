@@ -14,6 +14,7 @@ namespace CrashMates
         public bool recover;     // pressed this frame: help the body back up (B)
         public bool step;        // timing controls: STEP pressed this frame (A / Space)
         public Vector2 steer;    // timing controls: which way to step (left stick / A,D); zero = straight on
+        public int arrow;        // arrow sequence: 1 up, 2 right, 3 down, 4 left pressed this frame (arrow keys / D-pad)
     }
 
     /// <summary>
@@ -34,6 +35,7 @@ namespace CrashMates
             ("RIGHT STICK", "your arm"),
             ("RT", "grab (hold)"),
             ("X", "jump: together!"),
+            ("D-PAD", "arrow sequences (levers, getting up)"),
             ("B", "get up"),
             ("Y", "back to the last flag"),
             ("START", "pause"),
@@ -46,6 +48,7 @@ namespace CrashMates
             ("W  S", "arm up / pull down"),
             ("SHIFT", "grab (hold)"),
             ("E", "jump: together!"),
+            ("ARROWS", "arrow sequences (levers, getting up)"),
             ("Q", "get up"),
             ("R", "back to the last flag"),
             ("ESC", "pause"),
@@ -145,6 +148,7 @@ namespace CrashMates
                     s.jump = kb.eKey.wasPressedThisFrame;
                     s.recover = kb.qKey.wasPressedThisFrame;
                     s.respawn = kb.rKey.wasPressedThisFrame;
+                    s.arrow = Arrow(kb);
                     // Older direct walking (timing off): arrow keys swing the leg, Space jumps.
                     if (!Keymap.Timing)
                     {
@@ -161,6 +165,7 @@ namespace CrashMates
                     s.grab = pad.rightTrigger.ReadValue() > 0.35f || pad.rightShoulder.isPressed
                           || pad.leftTrigger.ReadValue() > 0.35f || pad.leftShoulder.isPressed;
                     s.step = pad.buttonSouth.wasPressedThisFrame;
+                    s.arrow = Arrow(pad);
                     // Timing: A steps, X jumps. Timing off (test bot): A jumps as before.
                     s.jump = pad.buttonWest.wasPressedThisFrame || (!Keymap.Timing && pad.buttonSouth.wasPressedThisFrame);
                     s.respawn = pad.buttonNorth.wasPressedThisFrame;
@@ -221,7 +226,8 @@ namespace CrashMates
             SoloArm(ref left);
             SoloArm(ref right);
             left.jump = right.jump = jump;
-            left.step = step;   // Timing hands a solo STEP to whichever leg's turn it is
+            left.step = step;
+            left.arrow = kind == DeviceKind.Gamepad ? Arrow(pad) : Arrow(kb);   // Timing hands a solo STEP to whichever leg's turn it is
             left.respawn = respawn;
             left.recover = recover;
         }
@@ -241,6 +247,26 @@ namespace CrashMates
             var v = new Vector2((right.isPressed ? 1f : 0f) - (left.isPressed ? 1f : 0f),
                                 (up.isPressed ? 1f : 0f) - (down.isPressed ? 1f : 0f));
             return Vector2.ClampMagnitude(v, 1f);
+        }
+
+        static int Arrow(Keyboard kb)
+        {
+            if (kb == null) return 0;
+            if (kb.upArrowKey.wasPressedThisFrame) return 1;
+            if (kb.rightArrowKey.wasPressedThisFrame) return 2;
+            if (kb.downArrowKey.wasPressedThisFrame) return 3;
+            if (kb.leftArrowKey.wasPressedThisFrame) return 4;
+            return 0;
+        }
+
+        static int Arrow(Gamepad p)
+        {
+            if (p == null) return 0;
+            if (p.dpad.up.wasPressedThisFrame) return 1;
+            if (p.dpad.right.wasPressedThisFrame) return 2;
+            if (p.dpad.down.wasPressedThisFrame) return 3;
+            if (p.dpad.left.wasPressedThisFrame) return 4;
+            return 0;
         }
 
         static Vector2 Dead(Vector2 v)

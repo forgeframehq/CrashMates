@@ -30,8 +30,13 @@ namespace CrashMates
             return look;
         }
 
+        /// <summary>Round, chubby blob look (Sudhi 2026-12-20: "more round... blob shaped", for kids
+        /// and everyone). False = the older jointed crash-test look.</summary>
+        public static bool Blob = false;   // Sudhi 06:59Z: keep the crash test dummy; only the world goes round
+
         void Build(Vector3 p)
         {
+            if (Blob) { BuildBlob(p); return; }
             var body = Textures.Gloss(Yellow, 0.72f);
             bodyMat = body;
             var joint = Textures.Gloss(Joint, 0.55f);
@@ -79,6 +84,53 @@ namespace CrashMates
                 list.Add(Deco(s.foot, PrimitiveType.Cube, p + new Vector3(hx, 0.07f, 0.04f), new Vector3(0.15f, 0.10f, 0.28f), null));
                 list.Add(Deco(s.foot, PrimitiveType.Sphere, p + new Vector3(hx, 0.07f, 0.17f), new Vector3(0.15f, 0.11f, 0.12f), null));
                 Deco(s.foot, PrimitiveType.Cube, p + new Vector3(hx, 0.015f, 0.05f), new Vector3(0.16f, 0.035f, 0.31f), Textures.Gloss(Sole, 0.2f));
+            }
+        }
+
+        /// <summary>Chubby blob dummy: one round body, a big round head with cute eyes, fat rounded
+        /// limbs, mitten hands and round shoes. No joints showing; everything soft and glossy.</summary>
+        void BuildBlob(Vector3 p)
+        {
+            var body = Textures.Gloss(Yellow, 0.62f);
+            bodyMat = body;
+            var white = Textures.Gloss(Color.white, 0.8f);
+            var black = Textures.Gloss(new Color(0.05f, 0.05f, 0.07f), 0.9f);
+            var decal = Textures.Mat("decal", Textures.Decal(), Vector2.one, 0.62f, false);
+
+            foreach (var rb in new[] { d.pelvis, d.chest, d.head }) rb.GetComponent<Renderer>().enabled = false;
+            foreach (var s in new[] { d.left, d.right })
+                foreach (var rb in new[] { s.upperArm, s.foreArm, s.thigh, s.shin, s.foot })
+                    rb.GetComponent<Renderer>().enabled = false;
+
+            // Body: a chubby bean (chest blob + belly blob overlap into one shape).
+            Deco(d.chest, PrimitiveType.Sphere, p + new Vector3(0, 1.27f, 0), new Vector3(0.62f, 0.64f, 0.48f), body);
+            Deco(d.pelvis, PrimitiveType.Sphere, p + new Vector3(0, 0.98f, 0), new Vector3(0.58f, 0.46f, 0.46f), body);
+            // Round crash-test sticker on the tummy.
+            Deco(d.chest, PrimitiveType.Cylinder, p + new Vector3(0, 1.22f, 0.235f), new Vector3(0.2f, 0.006f, 0.2f), decal, Quaternion.Euler(90f, 0f, 0f));
+            // Big round head sitting on the body, with two big cartoon eyes.
+            Deco(d.head, PrimitiveType.Sphere, p + new Vector3(0, 1.72f, 0), new Vector3(0.44f, 0.42f, 0.42f), body);
+            foreach (float ex in new[] { -0.085f, 0.085f })
+            {
+                Deco(d.head, PrimitiveType.Sphere, p + new Vector3(ex, 1.75f, 0.175f), new Vector3(0.12f, 0.14f, 0.07f), white);
+                Deco(d.head, PrimitiveType.Sphere, p + new Vector3(ex * 1.05f, 1.745f, 0.21f), new Vector3(0.06f, 0.075f, 0.03f), black);
+                Deco(d.head, PrimitiveType.Sphere, p + new Vector3(ex * 1.05f + 0.012f, 1.77f, 0.224f), new Vector3(0.018f, 0.018f, 0.01f), white);
+            }
+
+            foreach (var s in new[] { d.left, d.right })
+            {
+                var list = s == d.left ? leftParts : rightParts;
+                float sx = 0.29f * s.sign, hx = 0.11f * s.sign;
+                // Soft shoulder and hip blobs hide where the limbs join.
+                list.Add(Deco(d.chest, PrimitiveType.Sphere, p + new Vector3(sx * 0.95f, 1.45f, 0), Vector3.one * 0.2f, null));
+                // Fat rounded limbs.
+                list.Add(Deco(s.upperArm, PrimitiveType.Capsule, p + new Vector3(sx, 1.32f, 0), new Vector3(0.17f, 0.2f, 0.17f), null));
+                list.Add(Deco(s.foreArm, PrimitiveType.Capsule, p + new Vector3(sx, 1.0f, 0), new Vector3(0.16f, 0.19f, 0.16f), null));
+                list.Add(Deco(s.thigh, PrimitiveType.Capsule, p + new Vector3(hx, 0.66f, 0), new Vector3(0.23f, 0.24f, 0.23f), null));
+                list.Add(Deco(s.shin, PrimitiveType.Capsule, p + new Vector3(hx, 0.29f, 0), new Vector3(0.2f, 0.2f, 0.2f), null));
+                // Mitten hand and round shoe.
+                list.Add(Deco(s.foreArm, PrimitiveType.Sphere, p + new Vector3(sx, 0.8f, 0.01f), new Vector3(0.15f, 0.16f, 0.15f), null));
+                list.Add(Deco(s.foreArm, PrimitiveType.Sphere, p + new Vector3(sx - 0.05f * s.sign, 0.83f, 0.05f), new Vector3(0.07f, 0.08f, 0.07f), null));
+                list.Add(Deco(s.foot, PrimitiveType.Sphere, p + new Vector3(hx, 0.07f, 0.05f), new Vector3(0.2f, 0.14f, 0.32f), null));
             }
         }
 

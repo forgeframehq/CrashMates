@@ -184,6 +184,7 @@ namespace CrashMates
             walk.soloBoth = SoloBoth;
             walk.aiSide = WithBuddy ? (swapped ? -1 : +1) : 0;
             walk.gapHalf = tutorial ? 0.17f : 0.11f;
+            seq = null; seqCooldownUntil = 0f; fallenSince = -1f;
             dummy.timingBoost = 0f;
             lastCount = -1;
             state = State.Countdown;
@@ -511,6 +512,7 @@ namespace CrashMates
             {
                 walk.shape = ShapeHere();
                 walk.Process(ref l, ref r, state == State.Race);
+                if (state == State.Race) UpdateSequences(l.arrow, r.arrow);
             }
             else dummy.timingBoost = 0f;
 
@@ -538,6 +540,61 @@ namespace CrashMates
             }
         }
 
+        // ---- arrow sequences: pull the lever, get up after a fall
+        ArrowSeq seq;
+        System.Action<ArrowSeq> seqDone;
+        float seqCooldownUntil, fallenSince = -1f;
+
+        void UpdateSequences(int arrowL, int arrowR)
+        {
+            float now = Time.time;
+            if (seq != null && !seq.Done)
+            {
+                seq.Process(arrowL, arrowR);
+                if (seq.Done)
+                {
+                    seqDone?.Invoke(seq);
+                    if (seq.AllHit) { Flash("PERFECT COMBO!"); Audio.Say("vo_perfect"); walk.flow = Mathf.Min(1f, walk.flow + 0.2f); foreach (var s in seats) s.Rumble(0.5f, 0.8f, 0.2f); }
+                    seqCooldownUntil = now + 1.5f;
+                }
+                return;
+            }
+            if (seq != null && seq.Done && now - seq.doneAt > 1.1f) seq = null;
+            if (seq != null || now < seqCooldownUntil) return;
+
+            // Lever: walk up to it and play the sequence to pull it.
+            var sec = course.SectionAt(dummy.Center.z);
+            if (sec != null && sec.kind == Course.SectionKind.Lever && !sec.open && Mathf.Abs(dummy.Center.z - sec.keyZ0) < 1.6f)
+            {
+                StartSeq("PULL THE LEVER!", 4, q =>
+                {
+                    if (!q.Success) { Flash("Try again!"); return; }
+                    sec.open = true;
+                    if (sec.lever != null) { var rb = sec.lever.GetComponent<Rigidbody>(); if (rb != null) rb.AddTorque(sec.lever.transform.TransformDirection(sec.lever.axis) * 30f, ForceMode.VelocityChange); }
+                    course.OnGateOpened?.Invoke();
+                });
+                return;
+            }
+            // Lying down for a moment: play the sequence to spring back up.
+            if (dummy.Fallen) { if (fallenSince < 0f) fallenSince = now; } else fallenSince = -1f;
+            if (fallenSince > 0f && now - fallenSince > 0.9f)
+            {
+                fallenSince = -1f;
+                StartSeq("GET UP!", 3, q =>
+                {
+                    if (!q.Success) { Flash("Still floppy!"); return; }
+                    dummy.Recover();
+                    dummy.Push(Vector3.up * (q.AllHit ? 3.5f : 2.6f));
+                });
+            }
+        }
+
+        void StartSeq(string title, int count, System.Action<ArrowSeq> done)
+        {
+            seq = new ArrowSeq(title, count, SoloBoth, walk.aiSide, walk.aiSkill);
+            seqDone = done;
+        }
+
         void OnGrade(int side, string word)
         {
             var seat = side < 0 ? leftSeat : rightSeat;
@@ -556,6 +613,7 @@ namespace CrashMates
             hud.timing.Show(show);
             if (!show) return;
             hud.timing.Update(walk, leftSeat.label, Look.PlayerOne, rightSeat.label, Look.PlayerTwo);
+            hud.timing.UpdateSeq(state == State.Race ? seq : null, Look.PlayerOne, Look.PlayerTwo);
         }
 
         // ---------------------------------------------------------------- How to Play + pause

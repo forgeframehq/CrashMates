@@ -112,7 +112,8 @@ namespace CrashMates
             // Looks (glossy shells, decals, joints, gloves, boots) live in DummyLook.
             look = DummyLook.Dress(this, p, leftColor, rightColor);
             // Laptop builds: the jointed Human Character Dummy worn over the ragdoll (visual only).
-            skin = DummySkin.TryCreate(this, p, leftColor, rightColor);
+            // (Not with the round blob look: the mannequin is a thin, jointed human.)
+            if (!DummyLook.Blob) skin = DummySkin.TryCreate(this, p, leftColor, rightColor);
 
             foreach (var rb in parts)
             {
@@ -301,6 +302,7 @@ namespace CrashMates
 
             // --- balance
             float bal = supported ? 1f : (Hanging ? 0.2f : 0.5f);
+            if (Time.time < floppyUntil) bal *= 0.08f;   // a big miss: go limp for a moment
             Upright(chest, 75f, 13f, bal);
             Upright(pelvis, 55f, 10f, bal);
 
@@ -516,6 +518,22 @@ namespace CrashMates
                 }
             }
         }
+
+        float floppyUntil;
+
+        /// <summary>A badly missed beat: a big, silly crash. The body goes limp for a moment and
+        /// gets flung toward that side (Sudhi: "when it fails, it does crazy stupid crashes").</summary>
+        public void Crash(Side toward, float seconds)
+        {
+            floppyUntil = Time.time + seconds;
+            Vector3 right = Vector3.Cross(Vector3.up, facing);
+            Tip(toward, 3.2f, Random.Range(-1.2f, 1.6f));
+            Push(right * toward.sign * 1.2f + Vector3.up * 1.6f);
+            head.AddForce(Random.insideUnitSphere * 2.5f, ForceMode.VelocityChange);
+        }
+
+        /// <summary>True while the body is lying down (chest tipped well over) and not hanging.</summary>
+        public bool Fallen => chest != null && !Hanging && Vector3.Dot(chest.transform.up, Vector3.up) < 0.4f;
 
         /// <summary>Timed heave on the wall / swing on the bars: nudge the whole body.</summary>
         public void Push(Vector3 dv) { foreach (var rb in parts) rb.AddForce(dv, ForceMode.VelocityChange); }

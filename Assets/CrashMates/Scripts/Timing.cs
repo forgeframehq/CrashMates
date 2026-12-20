@@ -237,7 +237,12 @@ namespace CrashMates
                 case "PERFECT": mag = 1f; flow = Mathf.Min(1f, flow + 0.14f); streak++; b.perfects++; break;
                 case "GOOD": mag = 0.9f; flow = Mathf.Min(1f, flow + 0.07f); streak++; b.goods++; break;
                 case "WOBBLY": mag = 0.62f; flow = Mathf.Max(0f, flow - 0.14f); streak = 0; d.Wobble(side < 0 ? d.left : d.right, 1.1f, 0.15f); break;
-                default: mag = 0.45f; flow = Mathf.Max(0f, flow - 0.28f); streak = 0; b.misses++; d.Wobble(side < 0 ? d.left : d.right, 2.2f, 0.45f); break;
+                default:
+                    mag = 0.45f; flow = Mathf.Max(0f, flow - 0.28f); streak = 0; b.misses++;
+                    // A way-off press: a big silly crash. A near miss: a hard lurch.
+                    if (b.Off(now) > GapHalfNow * 4f || Random.value < 0.35f) d.Crash(side < 0 ? d.left : d.right, 0.7f);
+                    else d.Wobble(side < 0 ? d.left : d.right, 2.2f, 0.45f);
+                    break;
             }
             bestStreak = Mathf.Max(bestStreak, streak);
             // Obstacle shapes: the press also helps on the wall (heave up) and the bars (swing on).
@@ -311,5 +316,93 @@ namespace CrashMates
             b.gradeAt = Time.time;
             OnGrade?.Invoke(side, word);
         }
+    }
+
+    /// <summary>
+    /// Guitar Hero style arrow sequence for special moments (pull a lever, get up after a fall).
+    /// Arrows scroll toward the hit ring; each arrow belongs to one player (their colour) and they
+    /// press that arrow (arrow keys / D-pad) as it reaches the ring. Hit most of them = success;
+    /// hit all of them = PERFECT COMBO.
+    /// </summary>
+    public class ArrowSeq
+    {
+        public class Note { public int dir, side; public float t; public string result; public float resultAt; }
+
+        public const float Lead = 1.4f;     // seconds an arrow takes to cross the lane
+        public readonly System.Collections.Generic.List<Note> notes = new System.Collections.Generic.List<Note>();
+        public readonly string title;
+        public bool Done { get; private set; }
+        public bool Success { get; private set; }
+        public int hits, perfects;
+        public float doneAt;
+        readonly int aiSide;
+        readonly float aiSkill;
+
+        public ArrowSeq(string title, int count, bool soloBoth, int aiSide, float aiSkill)
+        {
+            this.title = title;
+            this.aiSide = aiSide;
+            this.aiSkill = aiSkill;
+            float now = Time.time;
+            int side = Random.value < 0.5f ? -1 : 1;
+            for (int i = 0; i < count; i++)
+            {
+                notes.Add(new Note { dir = Random.Range(1, 5), side = soloBoth ? 0 : side, t = now + Lead + i * 0.6f });
+                side = -side;
+            }
+        }
+
+        public void Process(int arrowL, int arrowR)
+        {
+            if (Done) return;
+            float now = Time.time;
+            foreach (var n in notes)
+            {
+                if (n.result != null) continue;
+                // The AI plays its own arrows.
+                if (n.side != 0 && n.side == aiSide && now >= n.t - 0.01f)
+                {
+                    float r = Random.value;
+                    Resolve(n, r < aiSkill * 0.55f ? "PERFECT" : r < aiSkill + 0.1f ? "GOOD" : "MISS", now);
+                    continue;
+                }
+                if (now > n.t + 0.22f) Resolve(n, "MISS", now);
+            }
+            // A press counts for the earliest open arrow of that player, if it is near the ring.
+            TryPress(-1, arrowL, now);
+            TryPress(+1, arrowR, now);
+            bool all = true;
+            foreach (var n in notes) if (n.result == null) { all = false; break; }
+            if (all)
+            {
+                Done = true;
+                doneAt = now;
+                Success = hits >= Mathf.CeilToInt(notes.Count * 0.6f);
+            }
+        }
+
+        void TryPress(int side, int arrow, float now)
+        {
+            if (arrow == 0) return;
+            foreach (var n in notes)
+            {
+                if (n.result != null) continue;
+                if (n.side != 0 && n.side != side) continue;
+                float off = Mathf.Abs(now - n.t);
+                if (off > 0.3f) return;   // too early: nothing near the ring yet
+                Resolve(n, n.dir != arrow ? "MISS" : off < 0.08f ? "PERFECT" : off < 0.18f ? "GOOD" : "OK", now);
+                return;
+            }
+        }
+
+        void Resolve(Note n, string result, float now)
+        {
+            n.result = result;
+            n.resultAt = now;
+            if (result != "MISS") hits++;
+            if (result == "PERFECT") perfects++;
+        }
+
+        public bool AllHit => Done && hits == notes.Count;
     }
 }
