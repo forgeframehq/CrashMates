@@ -2,14 +2,45 @@ using UnityEngine;
 
 namespace CrashMates
 {
-    /// <summary>Follows the dummy from behind and a little to the side, smoothly.</summary>
+    /// <summary>
+    /// Nobody steers the camera: coordinating half a body is hard enough (Sudhi's rule).
+    /// Default shot is an elevated third-person view (about 6 m back, ~23° down, 62° FOV). On
+    /// some obstacles it eases into a better angle: rear looking up at the climbing wall, side
+    /// view on the monkey bars, higher overhead on the wobbly tiles. It follows a smoothed centre
+    /// of the body, not every ragdoll wobble.
+    ///
+    /// Stick directions never change with the camera: "up" always means along the course, so a
+    /// side-on shot doesn't turn the controls sideways.
+    /// </summary>
     public class CameraRig : MonoBehaviour
     {
+        public struct Shot
+        {
+            public Vector3 offset;   // camera position relative to the focus
+            public Vector3 look;     // point looked at, relative to the focus
+            public float fov;
+            public Shot(Vector3 offset, Vector3 look, float fov) { this.offset = offset; this.look = look; this.fov = fov; }
+            public static Shot Lerp(Shot a, Shot b, float t) =>
+                new Shot(Vector3.Lerp(a.offset, b.offset, t), Vector3.Lerp(a.look, b.look, t), Mathf.Lerp(a.fov, b.fov, t));
+        }
+
+        public static readonly Shot Default = new Shot(new Vector3(0.9f, 2.6f, -5.8f), new Vector3(0f, 0.6f, 2.2f), 62f);
+        public static readonly Shot WallShot = new Shot(new Vector3(0.6f, 1.2f, -4.6f), new Vector3(0f, 1.7f, 1.0f), 64f);
+        public static readonly Shot SideShot = new Shot(new Vector3(6.4f, 1.6f, 0.4f), new Vector3(0f, 0.9f, 0.9f), 58f);
+        public static readonly Shot Overhead = new Shot(new Vector3(0.5f, 5.6f, -4.0f), new Vector3(0f, 0f, 1.8f), 60f);
+
+        /// <summary>Course zones (z ranges of the pelvis) and the shot used there. Matches Course.cs.</summary>
+        static readonly (float from, float to, Shot shot)[] Zones =
+        {
+            (23.6f, 26.4f, WallShot),
+            (33.0f, 38.2f, SideShot),
+            (45.6f, 56.2f, Overhead),
+        };
+
         public Transform target;
-        public Vector3 offset = new Vector3(1.8f, 3.4f, -6.2f);
-        public float lookAhead = 2.5f;
         Vector3 vel;
         Vector3 focus;
+        Shot shot = Default;
 
         public Camera Cam { get; private set; }
 
@@ -20,9 +51,9 @@ namespace CrashMates
             var go = new GameObject("Main Camera");
             go.tag = "MainCamera";
             var cam = go.AddComponent<Camera>();
-            cam.fieldOfView = 55f;
+            cam.fieldOfView = Default.fov;
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 300f;
+            cam.farClipPlane = 600f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Look.Sky;
             go.AddComponent<AudioListener>();
@@ -31,35 +62,48 @@ namespace CrashMates
             return rig;
         }
 
+        public static Shot ShotAt(Vector3 p)
+        {
+            foreach (var z in Zones)
+                if (p.z > z.from && p.z < z.to) return z.shot;
+            return Default;
+        }
+
         public void Snap()
         {
             if (target == null) return;
             focus = target.position;
-            transform.position = focus + offset;
-            transform.LookAt(focus + Vector3.forward * lookAhead + Vector3.up * 0.3f);
-            vel = Vector3.zero;
+            shot = ShotAt(focus);
+            Apply(true);
         }
 
         void LateUpdate()
         {
             if (target == null) return;
-            // Ignore the small bounce of every step so the picture stays calm.
+            // Smooth the body's centre so step bounces and wobbles don't shake the picture.
             Vector3 t = target.position;
-            focus = new Vector3(
-                Mathf.Lerp(focus.x, t.x, 1f - Mathf.Exp(-6f * Time.deltaTime)),
-                Mathf.Lerp(focus.y, t.y, 1f - Mathf.Exp(-3f * Time.deltaTime)),
-                Mathf.Lerp(focus.z, t.z, 1f - Mathf.Exp(-6f * Time.deltaTime)));
-            Vector3 want = focus + offset;
-            transform.position = Vector3.SmoothDamp(transform.position, want, ref vel, 0.18f);
-            transform.LookAt(focus + Vector3.forward * lookAhead + Vector3.up * 0.3f);
+            float k = 1f - Mathf.Exp(-5f * Time.deltaTime);
+            focus = new Vector3(Mathf.Lerp(focus.x, t.x, k),
+                                Mathf.Lerp(focus.y, t.y, 1f - Mathf.Exp(-2.5f * Time.deltaTime)),
+                                Mathf.Lerp(focus.z, t.z, k));
+            shot = Shot.Lerp(shot, ShotAt(focus), 1f - Mathf.Exp(-2.2f * Time.deltaTime));
+            Apply(false);
         }
 
-        /// <summary>Stick "up" moves away from the camera, flattened onto the ground.</summary>
+        void Apply(bool snap)
+        {
+            Vector3 want = focus + shot.offset;
+            if (snap) { transform.position = want; vel = Vector3.zero; }
+            else transform.position = Vector3.SmoothDamp(transform.position, want, ref vel, 0.22f);
+            transform.rotation = Quaternion.LookRotation(focus + shot.look - transform.position, Vector3.up);
+            Cam.fieldOfView = shot.fov;
+        }
+
+        /// <summary>Stick "up" always runs along the course (+Z), whatever the camera shot.</summary>
         public void InputBasis(out Vector3 forward, out Vector3 right)
         {
-            forward = transform.forward; forward.y = 0f;
-            forward = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
-            right = Vector3.Cross(Vector3.up, forward);
+            forward = Vector3.forward;
+            right = Vector3.right;
         }
     }
 }
