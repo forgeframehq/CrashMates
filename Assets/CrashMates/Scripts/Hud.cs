@@ -96,7 +96,7 @@ namespace CrashMates
             lobbyStart.color = new Color(0.05f, 0.07f, 0.15f);
             lobbyStart.GetComponent<Outline>().enabled = false;
             var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.2f, 0.16f), new Vector2(0.8f, 0.22f), 26, TextAnchor.MiddleCenter);
-            joinHelp.text = "Join: A on a controller, SPACE (keyboard left) or ENTER (keyboard right). Wobble your half while you wait!  B / Esc: leave";
+            joinHelp.text = "Join: press A on a controller or SPACE on the keyboard.  One player? You get an AI buddy.  B / Esc: leave";
 
             // Race layer (look follows Sudhi's mockups: side pills in the corners, timer and
             // checkpoint progress bar top centre, P1/P2 tags floating over the hands).

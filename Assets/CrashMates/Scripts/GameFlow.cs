@@ -433,8 +433,9 @@ namespace CrashMates
             }
             dummy.SetColors(Look.PlayerOne, Look.PlayerTwo);
             string start = seats.Count == 0 ? "JOIN TO START" : WithBuddy ? "START WITH AI  (A)" : seats.Count == 1 ? "START SOLO  (A)" : "START GAME  (A)";
-            string who = $"   ·   {DummySkin.Names[DummySkin.Character]}  ({K("D-PAD", "C")}: change)";
-            hud.SetLobby(ModeName(mode), courseLabel + (mode == GameMode.Chaos ? "   (LB / RB: reroll)" : "") + who, start);
+            // Course on its chip, the character under the mode title (the chip overflowed with both).
+            string who = DummySkin.Available(1) ? $"\n<size=24>{DummySkin.Names[DummySkin.Character]}  ({K("D-PAD", "C")}: change)</size>" : "";
+            hud.SetLobby(ModeName(mode) + who, mode == GameMode.Chaos ? "Random course  (LB / RB: reroll)" : courseLabel, start);
             hud.sub.text = "";
         }
 
