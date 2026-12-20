@@ -42,12 +42,13 @@ namespace CrashMates
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var hud = go.AddComponent<Hud>();
             hud.Layout();
+            Look.StyleText(hud.transform);
             return hud;
         }
 
         void Layout()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = Look.UiFont;
 
             var safeGo = new GameObject("SafeArea", typeof(RectTransform));
             safe = safeGo.GetComponent<RectTransform>();
@@ -68,30 +69,30 @@ namespace CrashMates
             head.color = PillColor;
             title = MakeText(head.transform, "Title", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 60, TextAnchor.MiddleLeft);
             title.supportRichText = true;
-            title.fontStyle = FontStyle.BoldAndItalic;
+            title.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             title.text = "<color=#FFC81A>TWO BRAINS ONE DUMMY</color>  |  TEAM LOBBY";
             var modeBox = Panel(jp, new Vector2(0.72f, 0.89f), new Vector2(0.99f, 0.975f));
             modeBox.color = PillColor;
             lobbyMode = MakeText(modeBox.transform, "Mode", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 44, TextAnchor.MiddleCenter);
-            lobbyMode.fontStyle = FontStyle.BoldAndItalic;
+            lobbyMode.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             slotABox = Card(jp, new Vector2(0.03f, 0.36f), new Vector2(0.29f, 0.68f), "LEFT SIDE", out cardATag, out cardAName, out cardAReady);
             slotBBox = Card(jp, new Vector2(0.71f, 0.36f), new Vector2(0.97f, 0.68f), "RIGHT SIDE", out cardBTag, out cardBName, out cardBReady);
             slotA = cardAName; slotB = cardBName;
             var courseBox = Panel(jp, new Vector2(0.02f, 0.04f), new Vector2(0.34f, 0.14f));
             courseBox.color = PillColor;
             lobbyCourse = MakeText(courseBox.transform, "Course", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 44, TextAnchor.MiddleCenter);
-            lobbyCourse.fontStyle = FontStyle.BoldAndItalic;
+            lobbyCourse.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             var swapBox = Panel(jp, new Vector2(0.38f, 0.05f), new Vector2(0.62f, 0.13f));
             swapBox.color = PillColor;
             var swap = MakeText(swapBox.transform, "Swap", new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f), 40, TextAnchor.MiddleCenter);
-            swap.fontStyle = FontStyle.BoldAndItalic;
+            swap.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             swap.text = "SWAP SIDES  (X / Tab)";
             var start = Panel(jp, new Vector2(0.66f, 0.03f), new Vector2(0.98f, 0.15f));
             start.color = new Color(1f, 0.80f, 0.10f);
             Clickable(start, () => StartClicked = true);
             Clickable(swapBox, () => SwapClicked = true);
             lobbyStart = MakeText(start.transform, "Start", new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.95f), 56, TextAnchor.MiddleCenter);
-            lobbyStart.fontStyle = FontStyle.BoldAndItalic;
+            lobbyStart.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             lobbyStart.color = new Color(0.05f, 0.07f, 0.15f);
             lobbyStart.GetComponent<Outline>().enabled = false;
             var joinHelp = MakeText(jp, "JoinHelp", new Vector2(0.2f, 0.16f), new Vector2(0.8f, 0.22f), 26, TextAnchor.MiddleCenter);
@@ -177,7 +178,7 @@ namespace CrashMates
             var t = go.GetComponent<Text>();
             t.font = font;
             t.fontSize = size;
-            t.fontStyle = FontStyle.Bold;
+            t.fontStyle = Look.Style(FontStyle.Bold);
             t.alignment = anchor;
             t.color = Color.white;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -239,13 +240,13 @@ namespace CrashMates
             tagText.name = "TagText";
             var sideText = MakeText(box.transform, "Side", new Vector2(0.32f, 0.74f), new Vector2(0.97f, 0.94f), 44, TextAnchor.MiddleLeft);
             sideText.text = side;
-            sideText.fontStyle = FontStyle.BoldAndItalic;
+            sideText.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             var nameBox = Panel(box.transform, new Vector2(0.05f, 0.40f), new Vector2(0.95f, 0.68f));
             nameBox.color = new Color(1f, 1f, 1f, 0.07f);
             name = MakeText(nameBox.transform, "Name", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 40, TextAnchor.MiddleCenter);
             var readyBox = Panel(box.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.32f));
             ready = MakeText(readyBox.transform, "Ready", new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), 46, TextAnchor.MiddleCenter);
-            ready.fontStyle = FontStyle.BoldAndItalic;
+            ready.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             return box;
         }
 
@@ -284,7 +285,7 @@ namespace CrashMates
                                                      tagOnLeft ? new Vector2(0.97f, 0.95f) : new Vector2(0.69f, 0.95f), 44,
                                                      tagOnLeft ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             t.text = label;
-            t.fontStyle = FontStyle.BoldAndItalic;
+            t.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             return box.gameObject;
         }
 

@@ -117,5 +117,40 @@ namespace CrashMates
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
             return go;
         }
+
+        /// <summary>The mockup font is already heavy italic: don't fake bold/italic on top of it.</summary>
+        public static FontStyle Style(FontStyle wanted) =>
+            UiFont != null && UiFont.name.StartsWith("Montserrat") ? FontStyle.Normal : wanted;
+
+        static Font uiFont;
+        /// <summary>Heavy italic sans like the mockups (Montserrat Black Italic, OFL), with the
+        /// built-in font as a fallback.</summary>
+        public static Font UiFont
+        {
+            get
+            {
+                if (uiFont == null) uiFont = Resources.Load<Font>("Fonts/Montserrat-BlackItalic");
+                if (uiFont == null) uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                return uiFont;
+            }
+        }
+
+        /// <summary>Mockup type style on every Text under root: the font is already black italic,
+        /// so no faked bold/italic; dark outline plus a soft drop shadow.</summary>
+        public static void StyleText(Transform root)
+        {
+            bool custom = UiFont != null && UiFont.name.StartsWith("Montserrat");
+            foreach (var t in root.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+            {
+                t.font = UiFont;
+                if (custom) t.fontStyle = FontStyle.Normal;
+                if (t.GetComponent<UnityEngine.UI.Shadow>() == null || t.GetComponents<UnityEngine.UI.Shadow>().Length < 2)
+                {
+                    var sh = t.gameObject.AddComponent<UnityEngine.UI.Shadow>();
+                    sh.effectColor = new Color(0.02f, 0.04f, 0.12f, 0.55f);
+                    sh.effectDistance = new Vector2(3f, -4f);
+                }
+            }
+        }
     }
 }

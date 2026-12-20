@@ -63,6 +63,7 @@ namespace CrashMates
             }
             var m = go.AddComponent<Menu>();
             m.Build();
+            Look.StyleText(m.transform);
             return m;
         }
 
@@ -70,7 +71,7 @@ namespace CrashMates
 
         void Build()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = Look.UiFont;
             var safeGo = new GameObject("SafeArea", typeof(RectTransform));
             root = safeGo.GetComponent<RectTransform>();
             root.SetParent(transform, false);
@@ -124,7 +125,7 @@ namespace CrashMates
             chip.gameObject.AddComponent<Outline>().effectColor = Cyan;
             var l = Label(chip.transform, new Vector2(0.06f, 0f), new Vector2(0.94f, 1f), 44, TextAnchor.MiddleCenter);
             l.text = "1-2 PLAYERS";
-            l.fontStyle = FontStyle.BoldAndItalic;
+            l.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             Button(t, "CONTINUE  >", null, new Vector2(0.68f, 0.03f), new Vector2(0.98f, 0.15f), true, () => Go(multi));
             firstOf[modes] = a;
         }
@@ -153,7 +154,7 @@ namespace CrashMates
             panel.gameObject.AddComponent<Outline>().effectColor = Cyan;
             var title = Label(panel.transform, new Vector2(0.06f, 0.86f), new Vector2(0.94f, 0.97f), 40, TextAnchor.MiddleLeft);
             title.text = "DUMMY COLOUR";
-            title.fontStyle = FontStyle.BoldAndItalic;
+            title.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             Selectable first = null;
             for (int i = 0; i < BodyColours.Length; i++)
             {
@@ -258,7 +259,7 @@ namespace CrashMates
             var title = Label(t, min, max, size, TextAnchor.MiddleLeft);
             title.text = Hud.Logo;
             title.supportRichText = true;
-            title.fontStyle = FontStyle.BoldAndItalic;
+            title.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             title.lineSpacing = 0.85f;
             title.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 4f);
             title.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
@@ -275,7 +276,7 @@ namespace CrashMates
             back.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
             var l = Label(bar.transform, new Vector2(0.17f, 0.05f), new Vector2(0.98f, 0.95f), 64, TextAnchor.MiddleLeft);
             l.text = text;
-            l.fontStyle = FontStyle.BoldAndItalic;
+            l.fontStyle = Look.Style(FontStyle.BoldAndItalic);
         }
 
         void NameChip(Transform t)
@@ -286,7 +287,7 @@ namespace CrashMates
             dot.raycastTarget = false;
             var l = Label(chip.transform, new Vector2(0.25f, 0f), new Vector2(0.96f, 1f), 40, TextAnchor.MiddleLeft);
             l.text = "PLAYER 1";
-            l.fontStyle = FontStyle.BoldAndItalic;
+            l.fontStyle = Look.Style(FontStyle.BoldAndItalic);
         }
 
         Selectable Card(Transform t, int i, string title, string sub, Color art, string world, GameMode mode)
@@ -308,7 +309,7 @@ namespace CrashMates
             w.text = world;
             var tl = Label(b.transform, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.25f), 72, TextAnchor.MiddleCenter);
             tl.text = title;
-            tl.fontStyle = FontStyle.BoldAndItalic;
+            tl.fontStyle = Look.Style(FontStyle.BoldAndItalic);
             var sl = Label(b.transform, new Vector2(0.05f, 0.02f), new Vector2(0.95f, 0.11f), 34, TextAnchor.MiddleCenter);
             sl.text = sub;
             sl.fontStyle = FontStyle.Italic;
@@ -350,7 +351,7 @@ namespace CrashMates
                 }
                 label = Label(img.transform, new Vector2(hasIcon ? 0.2f : 0.05f, 0.08f), new Vector2(0.95f, 0.92f), 60, hasIcon ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
                 label.text = text;
-                label.fontStyle = FontStyle.BoldAndItalic;
+                label.fontStyle = Look.Style(FontStyle.BoldAndItalic);
                 label.color = primary ? Ink : Color.white;
                 if (primary) label.GetComponent<Outline>().enabled = false;
             }
@@ -380,7 +381,7 @@ namespace CrashMates
             var t = go.GetComponent<Text>();
             t.font = font;
             t.fontSize = size;
-            t.fontStyle = FontStyle.Bold;
+            t.fontStyle = Look.Style(FontStyle.Bold);
             t.alignment = anchor;
             t.color = Color.white;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
