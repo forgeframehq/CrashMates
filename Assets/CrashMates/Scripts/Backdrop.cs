@@ -66,7 +66,7 @@ namespace CrashMates
                     float ang = R(0f, 360f) * Mathf.Deg2Rad, rad = R(30f, 55f) * (i % 4 == 0 ? 1.4f : 1f);
                     var p = c + new Vector3(Mathf.Cos(ang) * rad, -0.5f, Mathf.Sin(ang) * rad * 0.6f);
                     var go = Object.Instantiate(src, p, Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
-                    go.transform.localScale *= R(4f, 9f);
+                    go.transform.localScale *= R(10f, 22f);
                 }
                 for (int i = 0; i < 12; i++)   // a few small rocks in the water near the course
                 {
@@ -74,7 +74,7 @@ namespace CrashMates
                     if (src == null) continue;
                     float sd = i % 2 == 0 ? -1f : 1f;
                     var go = Object.Instantiate(src, new Vector3(sd * R(9f, 20f), seaY - 0.3f, R(0f, 100f)), Quaternion.Euler(0f, R(0f, 360f), 0f), rocks);
-                    go.transform.localScale *= R(1f, 2.2f);
+                    go.transform.localScale *= R(3f, 6f);
                 }
             }
             Island(root, new Vector3(140f, seaY, 260f), 45f, 18f, false, R);

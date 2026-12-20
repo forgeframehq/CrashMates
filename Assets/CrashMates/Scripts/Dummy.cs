@@ -109,6 +109,8 @@ namespace CrashMates
 
             // Looks (glossy shells, decals, joints, gloves, boots) live in DummyLook.
             look = DummyLook.Dress(this, p, leftColor, rightColor);
+            // Laptop builds: the jointed Human Character Dummy worn over the ragdoll (visual only).
+            skin = DummySkin.TryCreate(this, p, leftColor, rightColor);
 
             foreach (var rb in parts)
             {
@@ -569,12 +571,14 @@ namespace CrashMates
         }
 
         DummyLook look;
+        DummySkin skin;
 
-        public void SetBody(Color c) { if (look != null) look.SetBody(c); }
+        public void SetBody(Color c) { if (look != null) look.SetBody(c); if (skin != null) skin.SetBody(c); }
 
         public void SetColors(Color leftColor, Color rightColor)
         {
             if (look != null) look.SetColors(leftColor, rightColor);
+            if (skin != null) skin.SetColors(leftColor, rightColor);
             foreach (var rb in new[] { left.upperArm, left.foreArm, left.thigh, left.shin }) Look.Paint(rb.gameObject, leftColor);
             foreach (var rb in new[] { right.upperArm, right.foreArm, right.thigh, right.shin }) Look.Paint(rb.gameObject, rightColor);
         }
