@@ -113,6 +113,9 @@ namespace CrashMates
                     if (o.grab && (meHolding || now > releaseUntil + 1.2f)) releaseUntil = -1f;
                 }
                 else o.grab = true;               // hold on while the human swings
+                // At the far end the human lets go to drop onto the landing: drop with them
+                // (otherwise our hand keeps the dummy dangling from the last bar for ever).
+                if (!h.grab && !humanHolding && d.Center.z > sec.keyZ1 - 0.8f) { o.grab = false; releaseUntil = -1f; }
                 o.leg = h.leg;                      // swing the legs together for momentum
             }
             else { humanHoldSince = -1f; releaseUntil = -1f; }

@@ -93,7 +93,7 @@ namespace CrashMates
 
         public Bar BarOf(int side) => side < 0 ? L : R;
         public int Turn => turn;
-        public float Boost => Mathf.Lerp(0.72f, 1.75f, flow);
+        public float Boost => Mathf.Lerp(0.72f, 1.45f, flow);   // capped: past ~1.5x the dummy outruns its own feet and trips
         public bool Synced => streak >= 3;
 
         public void Reset()

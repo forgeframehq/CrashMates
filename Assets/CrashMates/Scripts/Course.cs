@@ -175,7 +175,18 @@ namespace CrashMates
             // Three gentle steps up to +0.36 m (0.12 m rise each: easy for new players).
             const float rise = 0.12f;
             for (int i = 0; i < 3; i++)
+            {
                 Floor("Step" + (i + 1), y + rise * (i + 1), z + 1.5f * i, 1.5f, i % 2 == 0 ? Look.GroundAlt : Look.Ground);
+                // Invisible ramp over each riser so a quick walker's toes don't catch the edge and trip.
+                const float rampLen = 0.45f;
+                float a = Mathf.Atan2(rise, rampLen) * Mathf.Rad2Deg;
+                var ramp = new GameObject("StepRamp" + (i + 1));
+                ramp.transform.SetParent(transform, false);
+                ramp.transform.position = new Vector3(0f, y + rise * i + rise * 0.5f - 0.03f, z + 1.5f * i - rampLen * 0.5f);
+                ramp.transform.rotation = Quaternion.Euler(-a, 0f, 0f);
+                ramp.transform.localScale = new Vector3(W, 0.06f, Mathf.Sqrt(rampLen * rampLen + rise * rise));
+                ramp.AddComponent<BoxCollider>().sharedMaterial = grip;
+            }
             AddHint(s, z - 0.5f, z + 4.5f, H("Little steps up! Keep the rhythm going.", "Steps: lift your knee a little higher."));
             s.keyZ0 = z; s.keyZ1 = z + 4.5f;
             z += 4.5f;

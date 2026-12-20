@@ -193,7 +193,7 @@ namespace CrashMates
             var sec = course.SectionAt(p.z);
             var kind = sec.kind;
             float k0 = sec.keyZ0, k1 = sec.keyZ1, deck = sec.entryY;
-            bool atGap = kind == Course.SectionKind.Gap && p.z > k0 - 1.1f && p.z < k0 + 0.2f && p.y > deck + 0.3f;
+            bool atGap = kind == Course.SectionKind.Gap && p.z > k0 - (TimingOn ? 1.7f : 1.1f) && p.z < k0 + 0.2f && p.y > deck + 0.3f;
             bool atWall = kind == Course.SectionKind.Wall && p.z > k0 - 1.4f && p.z < k0 + 0.05f && p.y < deck + 2.0f;   // past the face we are on top
             // The bars hang from the end of their section's run-up and the landing is the start of the next
             // one, so look at the previous section too while we're just past the pit.
