@@ -133,7 +133,8 @@ namespace CrashMates
                 // mockups' ball joints. Fingers and toes blend too but stay their limb's colour.
                 bool blend = w.weight0 < 0.8f && b1 != "" && b0 != b1 && !b0.Contains("finger") && !b0.Contains("toe")
                              && !b0.Contains("Finger") && !b0.Contains("thumb") && !b0.Contains("Thumb");
-                vg[i] = blend ? Group.Joint : g0;
+                vg[i] = g0;   // per-vertex black joints came out as jagged sawtooth: colour by segment only
+                _ = blend;
             }
             var src = mesh.triangles;
             var lists = new List<int>[4];
@@ -180,7 +181,7 @@ namespace CrashMates
             }
             var mat = Textures.Mat("decal", Textures.Decal(), Vector2.one, 0.5f, false);
             Place(Find(transform, "B-chest"), new Vector3(0f, 1.33f, chestZ + 0.004f), 0.16f, chestZ > -1f, mat);
-            Place(Find(transform, "B-head"), new Vector3(0f, 1.72f, headZ + 0.004f), 0.11f, headZ > -1f, mat);
+
         }
 
         void Place(Transform bone, Vector3 local, float size, bool ok, Material m)

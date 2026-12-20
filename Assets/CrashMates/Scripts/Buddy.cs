@@ -80,6 +80,18 @@ namespace CrashMates
             o.arm = lagged.arm;
             o.grab = lagged.grab;
 
+            // Wall: no lag. Reach and grab the moment the human does; once our hand is on the edge
+            // keep holding and pull with the human; if the human pulls and we aren't holding yet,
+            // keep reaching up with grab held so the hand catches the edge.
+            var wsec = course != null ? course.SectionAt(d.Center.z) : null;
+            if (wsec != null && wsec.kind == Course.SectionKind.Wall && (h.grab || me.grab != null))
+            {
+                o.arm = h.arm;
+                o.grab = h.grab || me.grab != null;
+                if (me.grab == null && h.arm.y < 0.3f) o.arm = new Vector2(0f, 1f);
+                if (!h.grab && me.grab != null && h.arm.y > -0.3f) o.grab = false;   // human let go: so do we
+            }
+
             // Monkey bars: alternate hands with the human.
             var sec = course != null ? course.SectionAt(d.Center.z) : null;
             if (sec != null && sec.kind == Course.SectionKind.MonkeyBars && (d.Hanging || h.grab))
