@@ -267,10 +267,10 @@ namespace CrashMates
             else Walk(fwd, ref legL, ref legR);
             if (!atBars || dummy.Supported) { barStillT = 0f; barBestZ = p.z; }
 
-            // Lying on a deck for a while (not hanging): press get-up (B) on both pads.
+            // Lying still for a while (not hanging; "Supported" is false when lying flat on the wall top): press get-up (B).
             float tilt = Vector3.Angle(dummy.chest.transform.up, Vector3.up);
             recoverT += Time.deltaTime;
-            if (dummy.Supported && !dummy.Hanging && tilt > 65f) lyingT += Time.deltaTime; else lyingT = 0f;
+            if (!dummy.Hanging && tilt > 65f && dummy.chest.GetComponent<Rigidbody>().linearVelocity.magnitude < 0.6f) lyingT += Time.deltaTime; else lyingT = 0f;
             bool getUp = lyingT > 2f && recoverT > 1.5f;
             if (getUp) { recoverT = 0f; Log($"lying at z={p.z:F1} -> get up"); }
 
