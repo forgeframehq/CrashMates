@@ -33,6 +33,23 @@ namespace CrashMates
                 var front = Strip(root, new Vector3(b.center.x, top - band / 2f, b.min.z - 0.012f), new Vector3(b.size.x, band, 0.02f), stripes);
                 front.sharedMaterial = Textures.Mat("stripes", Textures.Stripes(), new Vector2(b.size.x / 0.45f, 1f), 0.35f, false);
 
+                // Concrete piers down into the sea, with a foam ring where they meet the water.
+                float bottom = b.min.y, seaY = -5f;
+                if (bottom > seaY + 0.3f)
+                {
+                    int rows = Mathf.Max(1, Mathf.RoundToInt(len / 4f));
+                    for (int i = 0; i < rows; i++)
+                        foreach (float s in new[] { -1f, 1f })
+                        {
+                            float z = b.min.z + len * (i + 0.5f) / rows;
+                            float h = bottom - seaY;
+                            var pier = Look.Prop(root, PrimitiveType.Cylinder, new Vector3(b.center.x + s * (b.extents.x - 0.45f), seaY + h / 2f, z),
+                                                 new Vector3(0.55f, h / 2f, 0.55f), new Color(0.70f, 0.70f, 0.68f));
+                            pier.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                            Look.Prop(root, PrimitiveType.Cylinder, new Vector3(pier.transform.position.x, seaY + 0.02f, z), new Vector3(1.0f, 0.01f, 1.0f), new Color(0.92f, 0.97f, 1f));
+                        }
+                }
+
                 // Chevrons down the middle of longer decks.
                 if (len >= 3f)
                 {
